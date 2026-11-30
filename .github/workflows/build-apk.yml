@@ -28,7 +28,7 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew --no-daemon testDebugUnitTest assembleDebug 2>&1 | tee build-output.txt || {
-            grep -E '(^e: |^\* |^> |^Execution failed|^FAILURE:|^Could not|^  > )' build-output.txt | head -60 | while IFS= read -r line; do
+            grep -E '(^e: |^\* |^Execution failed|^FAILURE:|^Could not|^  > |^    > )' build-output.txt | head -60 | while IFS= read -r line; do
               echo "::error::$line"
             done
             exit 1
