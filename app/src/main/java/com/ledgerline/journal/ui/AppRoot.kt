@@ -1,0 +1,200 @@
+package com.ledgerline.journal.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.FabPosition
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.ledgerline.journal.di.AppContainer
+import com.ledgerline.journal.di.JournalViewModelFactory
+import com.ledgerline.journal.ui.components.LedgerBottomBar
+import com.ledgerline.journal.ui.components.NewTradeFab
+import com.ledgerline.journal.ui.navigation.Routes
+import com.ledgerline.journal.ui.navigation.navigateBottom
+import com.ledgerline.journal.ui.screens.analytics.AnalyticsScreen
+import com.ledgerline.journal.ui.screens.analytics.AnalyticsViewModel
+import com.ledgerline.journal.ui.screens.auth.FirebaseSetupScreen
+import com.ledgerline.journal.ui.screens.auth.SignInScreen
+import com.ledgerline.journal.ui.screens.home.HomeScreen
+import com.ledgerline.journal.ui.screens.home.HomeViewModel
+import com.ledgerline.journal.ui.screens.settings.SettingsScreen
+import com.ledgerline.journal.ui.screens.settings.SettingsViewModel
+import com.ledgerline.journal.ui.screens.trade.TradeDetailScreen
+import com.ledgerline.journal.ui.screens.trade.TradeDetailViewModel
+import com.ledgerline.journal.ui.screens.trade.TradeEditorScreen
+import com.ledgerline.journal.ui.screens.trade.TradeEditorViewModel
+import com.ledgerline.journal.ui.screens.trades.TradeListScreen
+import com.ledgerline.journal.ui.screens.trades.TradesViewModel
+
+/**
+ * Decides what the user sees: Firebase setup → Google sign-in → the journal.
+ */
+@Composable
+fun AppRoot(container: AppContainer) {
+    if (!container.isReady) {
+        FirebaseSetupScreen(
+            firebaseConfigured = container.firebaseConfigured,
+            webClientIdPresent = !container.webClientId.isNullOrBlank(),
+        )
+        return
+    }
+
+    val authRepository = container.authRepository ?: return
+    val profileRepository = container.profileRepository ?: return
+    val webClientId = container.webClientId ?: return
+
+    val user by authRepository.observeUser()
+        .collectAsStateWithLifecycle(initialValue = authRepository.currentUser())
+    val current = user
+
+    if (current == null) {
+        SignInScreen(webClientId = webClientId, authRepository = authRepository)
+        return
+    }
+
+    // Keep the Google display name / email / photo in sync with the stored profile.
+    LaunchedEffect(current.uid) {
+        profileRepository.syncFromUser(current)
+    }
+
+    MainApp(container = container)
+}
+
+/** Single-activity shell: bottom navigation, floating "New trade" button and the nav graph. */
+@Composable
+fun MainApp(container: AppContainer) {
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route
+    val showBars = currentRoute in Routes.topLevel
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = ScaffoldDefaults.contentWindowInsets,
+        bottomBar = {
+            AnimatedVisibility(
+                visible = showBars,
+                enter = fadeIn(tween(200)) + slideInVertically(tween(240)) { it / 2 },
+                exit = fadeOut(tween(150)) + slideOutVertically(tween(180)) { it / 2 },
+            ) {
+                LedgerBottomBar(
+                    currentRoute = currentRoute,
+                    onSelect = { navController.navigateBottom(it) },
+                )
+            }
+        },
+        floatingActionButton = {
+            if (currentRoute == Routes.HOME || currentRoute == Routes.JOURNAL) {
+                NewTradeFab(onClick = { navController.navigate(Routes.NEW_TRADE) })
+            }
+        },
+        floatingActionButtonPosition = FabPosition.End,
+    ) { padding ->
+        NavHost(
+            navController = navController,
+            startDestination = Routes.HOME,
+            modifier = Modifier.padding(padding),
+            enterTransition = {
+                fadeIn(tween(220)) + scaleIn(initialScale = 0.985f, animationSpec = tween(220))
+            },
+            exitTransition = { fadeOut(tween(160)) },
+            popEnterTransition = { fadeIn(tween(220)) },
+            popExitTransition = {
+                fadeOut(tween(180)) + scaleOut(targetScale = 0.985f, animationSpec = tween(180))
+            },
+        ) {
+            composable(Routes.HOME) {
+                val vm: HomeViewModel = viewModel(factory = remember(container) { JournalViewModelFactory(container) })
+                HomeScreen(
+                    viewModel = vm,
+                    onOpenTrade = { id -> navController.navigate(Routes.detail(id)) },
+                    onNewTrade = { navController.navigate(Routes.NEW_TRADE) },
+                    onOpenJournal = { navController.navigateBottom(Routes.JOURNAL) },
+                    onOpenAnalytics = { navController.navigateBottom(Routes.ANALYTICS) },
+                )
+            }
+
+            composable(Routes.JOURNAL) {
+                val vm: TradesViewModel = viewModel(factory = remember(container) { JournalViewModelFactory(container) })
+                TradeListScreen(
+                    viewModel = vm,
+                    onOpenTrade = { id -> navController.navigate(Routes.detail(id)) },
+                    onNewTrade = { navController.navigate(Routes.NEW_TRADE) },
+                )
+            }
+
+            composable(Routes.ANALYTICS) {
+                val vm: AnalyticsViewModel = viewModel(factory = remember(container) { JournalViewModelFactory(container) })
+                AnalyticsScreen(viewModel = vm, onOpenJournal = { navController.navigateBottom(Routes.JOURNAL) })
+            }
+
+            composable(Routes.SETTINGS) {
+                val vm: SettingsViewModel = viewModel(factory = remember(container) { JournalViewModelFactory(container) })
+                SettingsScreen(viewModel = vm, onSignedOut = { navController.popBackStack(Routes.HOME, false) })
+            }
+
+            composable(Routes.NEW_TRADE) {
+                val vm: TradeEditorViewModel = viewModel(
+                    factory = remember(container) { JournalViewModelFactory(container, tradeId = null) },
+                )
+                TradeEditorScreen(
+                    viewModel = vm,
+                    onBack = { navController.popBackStack() },
+                    onSaved = { navController.popBackStack() },
+                )
+            }
+
+            composable(
+                route = Routes.TRADE_EDIT,
+                arguments = listOf(navArgument(Routes.ARG_TRADE_ID) { type = NavType.StringType }),
+            ) { entry ->
+                val tradeId = entry.arguments?.getString(Routes.ARG_TRADE_ID)
+                val vm: TradeEditorViewModel = viewModel(
+                    factory = remember(container, tradeId) { JournalViewModelFactory(container, tradeId) },
+                )
+                TradeEditorScreen(
+                    viewModel = vm,
+                    onBack = { navController.popBackStack() },
+                    onSaved = { navController.popBackStack() },
+                )
+            }
+
+            composable(
+                route = Routes.TRADE_DETAIL,
+                arguments = listOf(navArgument(Routes.ARG_TRADE_ID) { type = NavType.StringType }),
+            ) { entry ->
+                val tradeId = entry.arguments?.getString(Routes.ARG_TRADE_ID)
+                val vm: TradeDetailViewModel = viewModel(
+                    factory = remember(container, tradeId) { JournalViewModelFactory(container, tradeId) },
+                )
+                TradeDetailScreen(
+                    viewModel = vm,
+                    onBack = { navController.popBackStack() },
+                    onEdit = { id -> navController.navigate(Routes.edit(id)) },
+                )
+            }
+        }
+    }
+}

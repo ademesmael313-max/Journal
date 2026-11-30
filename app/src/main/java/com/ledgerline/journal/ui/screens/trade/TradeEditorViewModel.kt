@@ -1,0 +1,319 @@
+package com.ledgerline.journal.ui.screens.trade
+
+import androidx.lifecycle.viewModelScope
+import com.ledgerline.journal.data.model.AssetClass
+import com.ledgerline.journal.data.model.Emotion
+import com.ledgerline.journal.data.model.Mistake
+import com.ledgerline.journal.data.model.Side
+import com.ledgerline.journal.data.model.Trade
+import com.ledgerline.journal.data.model.TradeSession
+import com.ledgerline.journal.data.model.UserProfile
+import com.ledgerline.journal.data.repo.ProfileRepository
+import com.ledgerline.journal.data.repo.TradeRepository
+import com.ledgerline.journal.domain.RiskPlan
+import com.ledgerline.journal.ui.screens.JournalViewModel
+import com.ledgerline.journal.util.Format
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import java.time.Instant
+import java.time.ZoneOffset
+
+/**
+ * Editable form state. Numbers are kept as raw strings so typing "0." or clearing a field never
+ * fights the user; they are parsed on demand for the live P&L / R preview.
+ */
+data class TradeForm(
+    val id: String? = null,
+    val symbol: String = "",
+    val assetClass: AssetClass = AssetClass.CRYPTO,
+    val side: Side = Side.LONG,
+    val timeframe: String = "",
+    val quantity: String = "",
+    val entryPrice: String = "",
+    val exitPrice: String = "",
+    val stopLoss: String = "",
+    val takeProfit: String = "",
+    val fees: String = "",
+    val entryTime: Long = 0L,
+    val exitTime: Long? = null,
+    val session: TradeSession = TradeSession.NEW_YORK,
+    val strategy: String = "",
+    val setup: String = "",
+    val tags: List<String> = emptyList(),
+    val emotion: Emotion? = null,
+    val mistakes: Set<Mistake> = emptySet(),
+    val followedPlan: Boolean = true,
+    val rating: Int = 3,
+    val notes: String = "",
+    val isClosed: Boolean = false,
+) {
+    val qty: Double? get() = quantity.toDoubleOrNull()
+    val entry: Double? get() = entryPrice.toDoubleOrNull()
+    val exit: Double? get() = if (isClosed) exitPrice.toDoubleOrNull() else null
+    val stop: Double? get() = stopLoss.toDoubleOrNull()
+    val target: Double? get() = takeProfit.toDoubleOrNull()
+    val fee: Double get() = fees.toDoubleOrNull() ?: 0.0
+    val hasEntry: Boolean get() = (entry ?: 0.0) > 0.0
+    val hasQuantity: Boolean get() = (qty ?: 0.0) > 0.0
+
+    fun riskPlan(profile: UserProfile): RiskPlan = RiskPlan.of(
+        side = side,
+        entry = entry ?: 0.0,
+        exit = exit,
+        stop = stop,
+        target = target,
+        quantity = qty ?: 0.0,
+        fees = fee,
+        accountSize = profile.startingBalance,
+        riskPercent = profile.riskPercent,
+    )
+}
+
+data class EditorUiState(
+    val form: TradeForm = TradeForm(),
+    val profile: UserProfile = UserProfile(),
+    val loading: Boolean = true,
+    val saving: Boolean = false,
+    val errors: Map<String, String> = emptyMap(),
+    val existing: Trade? = null,
+    val currency: String = "USD",
+) {
+    val isNew: Boolean get() = existing == null
+}
+
+sealed interface EditorEvent {
+    data object Saved : EditorEvent
+    data object Deleted : EditorEvent
+    data class Error(val message: String) : EditorEvent
+}
+
+class TradeEditorViewModel(
+    tradeRepository: TradeRepository,
+    profileRepository: ProfileRepository,
+    private val tradeId: String?,
+) : JournalViewModel(tradeRepository, profileRepository) {
+
+    private val _uiState = MutableStateFlow(EditorUiState())
+    val uiState: StateFlow<EditorUiState> = _uiState.asStateFlow()
+
+    private val _events = Channel<EditorEvent>(Channel.BUFFERED)
+    val events: Flow<EditorEvent> = _events.receiveAsFlow()
+
+    init {
+        viewModelScope.launch {
+            val list = trades.filterNotNull().first()
+            val prof = withTimeoutOrNull(900L) { profile.filterNotNull().first() } ?: effectiveProfile
+            val existing = tradeId?.let { id -> list.firstOrNull { it.id == id } }
+            _uiState.update {
+                it.copy(
+                    form = existing?.let(::formFromTrade) ?: newForm(prof),
+                    profile = prof,
+                    existing = existing,
+                    loading = false,
+                    currency = prof.currency,
+                )
+            }
+        }
+        viewModelScope.launch {
+            profile.filterNotNull().collect { p ->
+                _uiState.update { it.copy(profile = p, currency = p.currency) }
+            }
+        }
+    }
+
+    /* ------------------------------- form actions ------------------------------- */
+
+    fun update(transform: (TradeForm) -> TradeForm) {
+        _uiState.update { it.copy(form = transform(it.form), errors = emptyMap()) }
+    }
+
+    fun setSide(side: Side) = update { it.copy(side = side) }
+
+    fun setClosed(closed: Boolean) = update {
+        it.copy(
+            isClosed = closed,
+            exitTime = if (closed) (it.exitTime ?: it.entryTime) else null,
+        )
+    }
+
+    fun setEntryTime(millis: Long) = update { form ->
+        form.copy(
+            entryTime = millis,
+            session = TradeSession.fromUtcHour(Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).hour),
+            exitTime = form.exitTime?.coerceAtLeast(millis),
+        )
+    }
+
+    fun setExitTime(millis: Long) = update { it.copy(exitTime = millis) }
+
+    fun toggleMistake(mistake: Mistake) = update {
+        val next = if (mistake in it.mistakes) it.mistakes - mistake else it.mistakes + mistake
+        it.copy(mistakes = next)
+    }
+
+    fun addTag(raw: String) {
+        val tag = raw.trim().removePrefix("#")
+        if (tag.isEmpty()) return
+        update { if (it.tags.any { t -> t.equals(tag, true) }) it else it.copy(tags = it.tags + tag) }
+    }
+
+    fun removeTag(tag: String) = update { it.copy(tags = it.tags - tag) }
+
+    /** Copies the suggested size (from the risk settings) into the quantity field. */
+    fun applySuggestedQuantity() {
+        val plan = _uiState.value.form.riskPlan(_uiState.value.profile)
+        val suggested = plan.suggestedQuantity ?: return
+        update { it.copy(quantity = Format.quantity(suggested)) }
+    }
+
+    /* --------------------------------- saving --------------------------------- */
+
+    fun save() {
+        val state = _uiState.value
+        if (state.saving) return
+        val errors = validate(state.form)
+        if (errors.isNotEmpty()) {
+            _uiState.update { it.copy(errors = errors) }
+            return
+        }
+        _uiState.update { it.copy(saving = true) }
+        viewModelScope.launch {
+            tradeRepository.save(toTrade(state.form)).fold(
+                onSuccess = {
+                    _uiState.update { it.copy(saving = false) }
+                    _events.send(EditorEvent.Saved)
+                },
+                onFailure = { e ->
+                    _uiState.update { it.copy(saving = false, errors = mapOf("save" to (e.message ?: "Could not save"))) }
+                    _events.send(EditorEvent.Error(e.message ?: "Could not save the trade"))
+                },
+            )
+        }
+    }
+
+    fun delete() {
+        val id = _uiState.value.form.id ?: return
+        viewModelScope.launch {
+            tradeRepository.delete(id).fold(
+                onSuccess = { _events.send(EditorEvent.Deleted) },
+                onFailure = { e -> _events.send(EditorEvent.Error(e.message ?: "Could not delete the trade")) },
+            )
+        }
+    }
+
+    private fun validate(form: TradeForm): Map<String, String> = buildMap {
+        if (form.symbol.isBlank()) put("symbol", "Add the instrument you traded")
+        val entry = form.entry
+        if (entry == null || !entry.isFinite() || entry <= 0.0) put("entryPrice", "Entry price must be above zero")
+        if (!form.hasQuantity || form.qty?.isFinite() != true) put("quantity", "Quantity must be above zero")
+        if (form.entryTime <= 0L) put("entryTime", "Pick an entry time")
+        if (form.isClosed) {
+            val exit = form.exitPrice.toDoubleOrNull()
+            if (exit == null || !exit.isFinite() || exit <= 0.0) put("exitPrice", "Add an exit price, or keep the trade open")
+            if (form.exitTime == null) put("exitTime", "Pick an exit time")
+        }
+        if (form.fees.isNotBlank() && (form.fees.toDoubleOrNull()?.let { it.isFinite() && it >= 0 } != true)) put("fees", "Fees must be a non-negative number")
+        if (form.stopLoss.isNotBlank() && (form.stop?.let { it.isFinite() && it > 0 } != true)) put("stopLoss", "Stop must be above zero")
+        if (form.takeProfit.isNotBlank() && (form.target?.let { it.isFinite() && it > 0 } != true)) put("takeProfit", "Target must be above zero")
+        if (form.isClosed && form.exitTime != null && form.exitTime < form.entryTime) put("exitTime", "Exit cannot be before entry")
+        val stop = form.stop
+        if (stop != null && entry != null && entry > 0.0) {
+            val wrongSide = if (form.side.isLong) stop >= entry else stop <= entry
+            if (wrongSide) {
+                put(
+                    "stopLoss",
+                    if (form.side.isLong) "A long's stop sits below entry" else "A short's stop sits above entry",
+                )
+            }
+        }
+        val target = form.target
+        if (target != null && entry != null && entry > 0.0) {
+            val wrongSide = if (form.side.isLong) target <= entry else target >= entry
+            if (wrongSide) put("takeProfit", "Target is on the wrong side of entry")
+        }
+    }
+
+    private fun toTrade(form: TradeForm): Trade {
+        val now = System.currentTimeMillis()
+        return Trade(
+            id = form.id.orEmpty(),
+            symbol = form.symbol.trim().uppercase(),
+            assetClass = form.assetClass,
+            side = form.side,
+            timeframe = form.timeframe,
+            quantity = form.qty ?: 0.0,
+            entryPrice = form.entry ?: 0.0,
+            exitPrice = if (form.isClosed) form.exitPrice.toDoubleOrNull() else null,
+            stopLoss = form.stop,
+            takeProfit = form.target,
+            fees = form.fee,
+            entryTime = form.entryTime,
+            exitTime = if (form.isClosed) (form.exitTime ?: now) else null,
+            session = form.session,
+            strategy = form.strategy,
+            setup = form.setup,
+            tags = form.tags,
+            emotion = form.emotion,
+            mistakes = form.mistakes.toList(),
+            followedPlan = form.followedPlan,
+            rating = form.rating.coerceIn(1, 5),
+            notes = form.notes.trim(),
+            createdAt = _uiState.value.existing?.createdAt ?: now,
+            updatedAt = now,
+        )
+    }
+
+    /* ------------------------------ form factories ------------------------------ */
+
+    private fun newForm(profile: UserProfile): TradeForm {
+        val now = System.currentTimeMillis()
+        return TradeForm(
+            symbol = profile.defaultSymbol,
+            assetClass = profile.defaultAssetClass,
+            entryTime = now,
+            session = TradeSession.fromUtcHour(Instant.ofEpochMilli(now).atZone(ZoneOffset.UTC).hour),
+            isClosed = false,
+        )
+    }
+
+    private fun formFromTrade(t: Trade): TradeForm = TradeForm(
+        id = t.id,
+        symbol = t.symbol,
+        assetClass = t.assetClass,
+        side = t.side,
+        timeframe = t.timeframe,
+        quantity = qtyText(t.quantity),
+        entryPrice = priceText(t.entryPrice),
+        exitPrice = priceText(t.exitPrice),
+        stopLoss = priceText(t.stopLoss),
+        takeProfit = priceText(t.takeProfit),
+        fees = qtyText(t.fees),
+        entryTime = if (t.entryTime == 0L) System.currentTimeMillis() else t.entryTime,
+        exitTime = t.exitTime,
+        session = t.session,
+        strategy = t.strategy,
+        setup = t.setup,
+        tags = t.tags,
+        emotion = t.emotion,
+        mistakes = t.mistakes.toSet(),
+        followedPlan = t.followedPlan,
+        rating = t.rating,
+        notes = t.notes,
+        isClosed = t.isClosed,
+    )
+
+    private fun priceText(value: Double?): String =
+        if (value == null || value == 0.0) "" else Format.price(value).replace(",", "")
+
+    private fun qtyText(value: Double?): String =
+        if (value == null || value == 0.0) "" else Format.quantity(value)
+}

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Window background – matches the Compose "ink" surface -->
+    <color name="ink">#FF07090E</color>
+    <color name="ic_launcher_background">#FF0B0E14</color>
+</resources>
