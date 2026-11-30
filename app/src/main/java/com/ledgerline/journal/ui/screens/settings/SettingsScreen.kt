@@ -29,11 +29,11 @@ fun SettingsScreen(viewModel: SettingsViewModel, guest: Boolean = false, onSigne
         Text("Your journal, your rules.", style = MaterialTheme.typography.headlineMedium)
         LedgerCard { Text(if (guest) "Local guest journal" else state.displayName.ifBlank { "Google account" }, style = MaterialTheme.typography.titleMedium); Text(if (guest) "Stored only on this device; not synced to Google." else state.email, color = TextSecondary) }
         Text("Account preferences", style = MaterialTheme.typography.titleLarge)
-        NumberField(balance, { v -> balance = v; v.toDoubleOrNull()?.takeIf { it >= 0 }?.let { n -> viewModel.updateProfile { it.copy(startingBalance = n) } } }, "Starting balance")
+        NumberField(balance, { v -> balance = v; v.toDoubleOrNull()?.takeIf { it > 0 }?.let { n -> viewModel.updateProfile { it.copy(startingBalance = n) } } }, "Starting balance")
         NumberField(risk, { v -> risk = v; v.toDoubleOrNull()?.takeIf { it > 0 && it <= 100 }?.let { n -> viewModel.updateProfile { it.copy(riskPercent = n) } } }, "Risk per trade (%)")
         OptionPicker("Currency", UserProfile.CURRENCIES, state.draft.currency, { it }, { v -> v?.let { viewModel.updateProfile { p -> p.copy(currency = it) } } }, allowClear = false)
         SwitchRow("Hide amounts", state.draft.hideAmounts, { v -> viewModel.updateProfile { it.copy(hideAmounts = v) } })
-        PrimaryButton("Save preferences", viewModel::saveProfile, enabled = state.dirty && balance.toDoubleOrNull()?.let { it >= 0 } == true && risk.toDoubleOrNull()?.let { it > 0 && it <= 100 } == true, loading = state.saving)
+        PrimaryButton("Save preferences", viewModel::saveProfile, enabled = state.dirty && balance.toDoubleOrNull()?.let { it > 0 } == true && risk.toDoubleOrNull()?.let { it > 0 && it <= 100 } == true, loading = state.saving)
         Text("Journal tools", style = MaterialTheme.typography.titleLarge)
         SecondaryButton("Share journal as CSV", { val send = Intent(Intent.ACTION_SEND).setType("text/csv").putExtra(Intent.EXTRA_SUBJECT, "Ledgerline journal").putExtra(Intent.EXTRA_TEXT, viewModel.buildCsv()); context.startActivity(Intent.createChooser(send, "Share journal")) })
         SecondaryButton("Add demo trades", viewModel::addDemoTrades, enabled = state.busyLabel == null)

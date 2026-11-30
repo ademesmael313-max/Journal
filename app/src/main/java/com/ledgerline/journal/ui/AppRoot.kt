@@ -73,7 +73,7 @@ fun AppRoot(container: AppContainer) {
     val profileRepository = container.profileRepository ?: return
     val webClientId = container.webClientId ?: return
 
-    val user by authRepository.observeUser()
+    val user by remember(authRepository) { authRepository.observeUser() }
         .collectAsStateWithLifecycle(initialValue = authRepository.currentUser())
     val current = user
 

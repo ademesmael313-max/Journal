@@ -2,6 +2,7 @@ package com.ledgerline.journal.data.repo
 
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.SetOptions
 import com.ledgerline.journal.data.model.UserProfile
 import com.ledgerline.journal.data.model.profileFromDocument
 import com.ledgerline.journal.data.model.toDocument
@@ -59,7 +60,17 @@ open class ProfileRepository(
             photoUrl = user.photoUrl?.toString()?.takeIf { it.isNotBlank() } ?: existing?.photoUrl,
             updatedAt = now,
         )
-        ref.set(merged.toDocument()).await()
+        // Only update identity fields: overwriting the whole profile can race with edits on
+        // another device. Firestore fills missing preferences with defaults on reads.
+        val identity = mutableMapOf<String, Any>(
+            "uid" to user.uid,
+            "displayName" to merged.displayName,
+            "email" to merged.email,
+            "updatedAt" to now,
+        )
+        merged.photoUrl?.let { identity["photoUrl"] = it }
+        if (existing == null) identity["createdAt"] = now
+        ref.set(identity, SetOptions.merge()).await()
         merged
     }
 

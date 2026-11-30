@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Journal data lives in Cloud Firestore, so nothing sensitive is kept in local backup. -->
+<!-- Exclude sensitive cached cloud and guest journal data from device backups. -->
 <full-backup-content>
     <exclude domain="file" path="." />
     <exclude domain="database" path="." />

@@ -11,6 +11,7 @@ import com.ledgerline.journal.data.model.UserProfile
 import com.ledgerline.journal.data.repo.ProfileRepository
 import com.ledgerline.journal.data.repo.TradeRepository
 import com.ledgerline.journal.domain.RiskPlan
+import com.ledgerline.journal.domain.isClosed
 import com.ledgerline.journal.ui.screens.JournalViewModel
 import com.ledgerline.journal.util.Format
 import kotlinx.coroutines.channels.Channel
@@ -312,8 +313,8 @@ class TradeEditorViewModel(
     )
 
     private fun priceText(value: Double?): String =
-        if (value == null || value == 0.0) "" else Format.price(value).replace(",", "")
+        if (value == null || value == 0.0) "" else java.math.BigDecimal.valueOf(value).stripTrailingZeros().toPlainString()
 
     private fun qtyText(value: Double?): String =
-        if (value == null || value == 0.0) "" else Format.quantity(value)
+        if (value == null || value == 0.0) "" else java.math.BigDecimal.valueOf(value).stripTrailingZeros().toPlainString()
 }

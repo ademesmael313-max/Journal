@@ -19,7 +19,7 @@ private fun style(
     fontFamily = FontFamily.Default,
     fontWeight = weight,
     fontSize = size.sp,
-    lineHeight: (size * line).sp,
+    lineHeight = (size * line).sp,
     letterSpacing = tracking.sp,
     fontFeatureSettings = if (tabular) TABULAR_FIGURES else null,
 )
