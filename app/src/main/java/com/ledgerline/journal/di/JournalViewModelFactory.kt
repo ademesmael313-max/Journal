@@ -16,12 +16,13 @@ import com.ledgerline.journal.ui.screens.trades.TradesViewModel
 class JournalViewModelFactory(
     private val container: AppContainer,
     private val tradeId: String? = null,
+    private val guest: Boolean = false,
 ) : ViewModelProvider.Factory {
 
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        val trades = requireNotNull(container.tradeRepository) { "Firebase is not configured yet" }
-        val profiles = requireNotNull(container.profileRepository) { "Firebase is not configured yet" }
+        val trades = if (guest) container.localTrades else requireNotNull(container.tradeRepository) { "Firebase is not configured yet" }
+        val profiles = if (guest) container.localProfile else requireNotNull(container.profileRepository) { "Firebase is not configured yet" }
 
         val viewModel: ViewModel = when {
             modelClass.isAssignableFrom(HomeViewModel::class.java) -> HomeViewModel(trades, profiles)
@@ -32,7 +33,7 @@ class JournalViewModelFactory(
             modelClass.isAssignableFrom(TradeDetailViewModel::class.java) ->
                 TradeDetailViewModel(trades, profiles, tradeId)
             modelClass.isAssignableFrom(SettingsViewModel::class.java) ->
-                SettingsViewModel(trades, profiles, requireNotNull(container.authRepository))
+                SettingsViewModel(trades, profiles, if (guest) null else requireNotNull(container.authRepository))
             else -> throw IllegalArgumentException("Unknown ViewModel: ${modelClass.name}")
         }
         return viewModel as T

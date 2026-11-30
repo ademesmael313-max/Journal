@@ -17,6 +17,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -53,10 +55,16 @@ import com.ledgerline.journal.ui.screens.trades.TradesViewModel
  */
 @Composable
 fun AppRoot(container: AppContainer) {
+    var guest by remember { mutableStateOf(false) }
+    if (guest) {
+        MainApp(container, guest = true, onGuestExit = { guest = false })
+        return
+    }
     if (!container.isReady) {
         FirebaseSetupScreen(
             firebaseConfigured = container.firebaseConfigured,
             webClientIdPresent = !container.webClientId.isNullOrBlank(),
+            onGuest = { guest = true },
         )
         return
     }
@@ -70,7 +78,7 @@ fun AppRoot(container: AppContainer) {
     val current = user
 
     if (current == null) {
-        SignInScreen(webClientId = webClientId, authRepository = authRepository)
+        SignInScreen(webClientId = webClientId, authRepository = authRepository, onGuest = { guest = true })
         return
     }
 
@@ -84,7 +92,7 @@ fun AppRoot(container: AppContainer) {
 
 /** Single-activity shell: bottom navigation, floating "New trade" button and the nav graph. */
 @Composable
-fun MainApp(container: AppContainer) {
+fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> Unit = {}) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -126,7 +134,7 @@ fun MainApp(container: AppContainer) {
             },
         ) {
             composable(Routes.HOME) {
-                val vm: HomeViewModel = viewModel(factory = remember(container) { JournalViewModelFactory(container) })
+                val vm: HomeViewModel = viewModel(factory = remember(container) { JournalViewModelFactory(container, guest = guest) })
                 HomeScreen(
                     viewModel = vm,
                     onOpenTrade = { id -> navController.navigate(Routes.detail(id)) },
@@ -137,7 +145,7 @@ fun MainApp(container: AppContainer) {
             }
 
             composable(Routes.JOURNAL) {
-                val vm: TradesViewModel = viewModel(factory = remember(container) { JournalViewModelFactory(container) })
+                val vm: TradesViewModel = viewModel(factory = remember(container) { JournalViewModelFactory(container, guest = guest) })
                 TradeListScreen(
                     viewModel = vm,
                     onOpenTrade = { id -> navController.navigate(Routes.detail(id)) },
@@ -146,18 +154,18 @@ fun MainApp(container: AppContainer) {
             }
 
             composable(Routes.ANALYTICS) {
-                val vm: AnalyticsViewModel = viewModel(factory = remember(container) { JournalViewModelFactory(container) })
+                val vm: AnalyticsViewModel = viewModel(factory = remember(container) { JournalViewModelFactory(container, guest = guest) })
                 AnalyticsScreen(viewModel = vm, onOpenJournal = { navController.navigateBottom(Routes.JOURNAL) })
             }
 
             composable(Routes.SETTINGS) {
-                val vm: SettingsViewModel = viewModel(factory = remember(container) { JournalViewModelFactory(container) })
-                SettingsScreen(viewModel = vm, onSignedOut = { navController.popBackStack(Routes.HOME, false) })
+                val vm: SettingsViewModel = viewModel(factory = remember(container) { JournalViewModelFactory(container, guest = guest) })
+                SettingsScreen(viewModel = vm, guest = guest, onSignedOut = { if (guest) onGuestExit() else navController.popBackStack(Routes.HOME, false) })
             }
 
             composable(Routes.NEW_TRADE) {
                 val vm: TradeEditorViewModel = viewModel(
-                    factory = remember(container) { JournalViewModelFactory(container, tradeId = null) },
+                    factory = remember(container) { JournalViewModelFactory(container, tradeId = null, guest = guest) },
                 )
                 TradeEditorScreen(
                     viewModel = vm,
@@ -172,7 +180,7 @@ fun MainApp(container: AppContainer) {
             ) { entry ->
                 val tradeId = entry.arguments?.getString(Routes.ARG_TRADE_ID)
                 val vm: TradeEditorViewModel = viewModel(
-                    factory = remember(container, tradeId) { JournalViewModelFactory(container, tradeId) },
+                    factory = remember(container, tradeId) { JournalViewModelFactory(container, tradeId, guest) },
                 )
                 TradeEditorScreen(
                     viewModel = vm,
@@ -187,7 +195,7 @@ fun MainApp(container: AppContainer) {
             ) { entry ->
                 val tradeId = entry.arguments?.getString(Routes.ARG_TRADE_ID)
                 val vm: TradeDetailViewModel = viewModel(
-                    factory = remember(container, tradeId) { JournalViewModelFactory(container, tradeId) },
+                    factory = remember(container, tradeId) { JournalViewModelFactory(container, tradeId, guest) },
                 )
                 TradeDetailScreen(
                     viewModel = vm,

@@ -58,6 +58,7 @@ import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.common.api.ApiException
 import com.ledgerline.journal.data.repo.AuthRepository
 import com.ledgerline.journal.ui.components.LedgerCard
+import com.ledgerline.journal.ui.components.SecondaryButton
 import com.ledgerline.journal.ui.theme.Cyan
 import com.ledgerline.journal.ui.theme.Ink
 import com.ledgerline.journal.ui.theme.Loss
@@ -79,6 +80,7 @@ import kotlin.math.sin
 fun SignInScreen(
     webClientId: String,
     authRepository: AuthRepository,
+    onGuest: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var loading by remember { mutableStateOf(false) }
@@ -152,6 +154,10 @@ fun SignInScreen(
                     launcher.launch(authRepository.signInIntent(webClientId))
                 },
             )
+
+            Spacer(Modifier.height(12.dp))
+            SecondaryButton("Continue on this device", onGuest)
+            Text("Guest trades stay on this device and do not automatically sync.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
 
             error?.let { message ->
                 Spacer(Modifier.height(14.dp))

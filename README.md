@@ -9,7 +9,7 @@ A Kotlin / Jetpack Compose Android trading journal with Google sign-in and Cloud
 3. Run the `app` configuration on an Android 8.0+ device, or choose **Build > Build APK(s)**. The debug APK is at `app/build/outputs/apk/debug/app-debug.apk`.
 4. Alternatively run `./gradlew testDebugUnitTest assembleDebug` with JDK 17 and Android SDK installed.
 
-An unconfigured build launches a setup screen; it does not yet provide a local guest journal. Firebase is not included and must be configured before sign-in works. Firestore offline persistence caches signed-in data, but synchronization and successful cloud writes require connectivity.
+An unconfigured build launches a setup screen and offers a local guest journal. Guest data stays on that device and is separate from Google accounts; it does not automatically sync or migrate. Firebase is not included and must be configured before sign-in works. Firestore offline persistence caches signed-in data, but synchronization and successful cloud writes require connectivity.
 
 ## GitHub Actions
 

@@ -16,20 +16,20 @@ import kotlinx.coroutines.tasks.await
  * Reads are real-time snapshot listeners, so the whole app updates the moment another device
  * (or this one) writes. Firestore's offline cache keeps the journal readable without network.
  */
-class TradeRepository(
-    private val db: FirebaseFirestore,
+open class TradeRepository(
+    private val db: FirebaseFirestore?,
     private val uidProvider: () -> String?,
 ) {
 
     private fun collection() = uidProvider()?.let { uid ->
-        db.collection(USERS).document(uid).collection(TRADES)
+        requireNotNull(db).collection(USERS).document(uid).collection(TRADES)
     }
 
     /**
      * Newest entry first. Emits `null` until the first snapshot arrives (or while signed out),
      * so the UI can tell "still loading" apart from "no trades yet".
      */
-    fun observeTrades(): Flow<List<Trade>?> = callbackFlow {
+    open fun observeTrades(): Flow<List<Trade>?> = callbackFlow {
         val ref = collection()
         if (ref == null) {
             trySend(null)
@@ -52,7 +52,7 @@ class TradeRepository(
     }
 
     /** Creates or updates a trade. Timestamps and the document id are filled in here. */
-    suspend fun save(trade: Trade): Result<String> = runCatching {
+    open suspend fun save(trade: Trade): Result<String> = runCatching {
         val ref = collection() ?: throw IllegalStateException("Not signed in")
         val now = System.currentTimeMillis()
         val doc = if (trade.id.isBlank()) ref.document() else ref.document(trade.id)
@@ -65,31 +65,31 @@ class TradeRepository(
         doc.id
     }
 
-    suspend fun delete(tradeId: String): Result<Unit> = runCatching {
+    open suspend fun delete(tradeId: String): Result<Unit> = runCatching {
         collection()?.document(tradeId)?.delete()?.await()
         Unit
     }
 
     /** Deletes every trade for the signed-in account (batched, Firestore allows 500 writes). */
-    suspend fun deleteAll(): Result<Int> = runCatching {
+    open suspend fun deleteAll(): Result<Int> = runCatching {
         val ref = collection() ?: throw IllegalStateException("Not signed in")
         var removed = 0
         while (true) {
             val snapshot = ref.limit(400).get().await()
             if (snapshot.isEmpty) break
-            db.runBatch { batch -> snapshot.documents.forEach { batch.delete(it.reference) } }.await()
+            requireNotNull(db).runBatch { batch -> snapshot.documents.forEach { batch.delete(it.reference) } }.await()
             removed += snapshot.size()
         }
         removed
     }
 
     /** Bulk insert — used by "load demo trades". */
-    suspend fun insertAll(trades: List<Trade>): Result<Int> = runCatching {
+    open suspend fun insertAll(trades: List<Trade>): Result<Int> = runCatching {
         val ref = collection() ?: throw IllegalStateException("Not signed in")
         val now = System.currentTimeMillis()
         var written = 0
         trades.chunked(400).forEach { chunk ->
-            db.runBatch { batch ->
+            requireNotNull(db).runBatch { batch ->
                 chunk.forEach { trade ->
                     val doc = ref.document()
                     batch.set(

@@ -16,7 +16,7 @@ import com.ledgerline.journal.ui.components.*
 import com.ledgerline.journal.ui.theme.*
 
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel, onSignedOut: () -> Unit) {
+fun SettingsScreen(viewModel: SettingsViewModel, guest: Boolean = false, onSignedOut: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var confirmDelete by remember { mutableStateOf(false) }
@@ -27,7 +27,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onSignedOut: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Eyebrow("YOUR SPACE", color = Signal)
         Text("Your journal, your rules.", style = MaterialTheme.typography.headlineMedium)
-        LedgerCard { Text(state.displayName.ifBlank { "Google account" }, style = MaterialTheme.typography.titleMedium); Text(state.email, color = TextSecondary) }
+        LedgerCard { Text(if (guest) "Local guest journal" else state.displayName.ifBlank { "Google account" }, style = MaterialTheme.typography.titleMedium); Text(if (guest) "Stored only on this device; not synced to Google." else state.email, color = TextSecondary) }
         Text("Account preferences", style = MaterialTheme.typography.titleLarge)
         NumberField(balance, { v -> balance = v; v.toDoubleOrNull()?.takeIf { it >= 0 }?.let { n -> viewModel.updateProfile { it.copy(startingBalance = n) } } }, "Starting balance")
         NumberField(risk, { v -> risk = v; v.toDoubleOrNull()?.takeIf { it > 0 && it <= 100 }?.let { n -> viewModel.updateProfile { it.copy(riskPercent = n) } } }, "Risk per trade (%)")
@@ -37,7 +37,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onSignedOut: () -> Unit) {
         Text("Journal tools", style = MaterialTheme.typography.titleLarge)
         SecondaryButton("Share journal as CSV", { val send = Intent(Intent.ACTION_SEND).setType("text/csv").putExtra(Intent.EXTRA_SUBJECT, "Ledgerline journal").putExtra(Intent.EXTRA_TEXT, viewModel.buildCsv()); context.startActivity(Intent.createChooser(send, "Share journal")) })
         SecondaryButton("Add demo trades", viewModel::addDemoTrades, enabled = state.busyLabel == null)
-        SecondaryButton("Sign out", { viewModel.signOut(); onSignedOut() })
+        SecondaryButton(if (guest) "Leave guest mode" else "Sign out", { viewModel.signOut(); onSignedOut() })
         DangerButton("Delete all trades", { confirmDelete = true }, enabled = state.busyLabel == null && state.tradeCount > 0)
         state.busyLabel?.let { Text(it, color = TextSecondary) }
         Spacer(Modifier.height(32.dp))

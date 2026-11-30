@@ -43,7 +43,7 @@ sealed interface SettingsEvent {
 class SettingsViewModel(
     tradeRepository: TradeRepository,
     profileRepository: ProfileRepository,
-    private val authRepository: AuthRepository,
+    private val authRepository: AuthRepository?,
 ) : JournalViewModel(tradeRepository, profileRepository) {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -69,7 +69,7 @@ class SettingsViewModel(
         viewModelScope.launch {
             trades.collect { list -> _uiState.update { it.copy(tradeCount = list?.size ?: 0) } }
         }
-        authRepository.currentUser()?.let { user ->
+        authRepository?.currentUser()?.let { user ->
             _uiState.update {
                 it.copy(
                     displayName = user.displayName.orEmpty(),
@@ -158,7 +158,7 @@ class SettingsViewModel(
     }
 
     fun signOut() {
-        viewModelScope.launch { authRepository.signOut() }
+        viewModelScope.launch { authRepository?.signOut() }
     }
 
     fun dismissMessage() {

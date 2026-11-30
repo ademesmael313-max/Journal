@@ -8,6 +8,8 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.ledgerline.journal.data.repo.AuthRepository
 import com.ledgerline.journal.data.repo.ProfileRepository
 import com.ledgerline.journal.data.repo.TradeRepository
+import com.ledgerline.journal.data.repo.LocalTradeRepository
+import com.ledgerline.journal.data.repo.LocalProfileRepository
 
 /**
  * Manual dependency container. Everything the app needs is created once per process and handed
@@ -42,6 +44,9 @@ class AppContainer(private val app: Application) {
     val profileRepository: ProfileRepository? = firestore?.let {
         ProfileRepository(it) { auth?.currentUser?.uid }
     }
+
+    val localTrades = LocalTradeRepository(app)
+    val localProfile = LocalProfileRepository(app)
 
     /** True when sign-in can actually work; the UI falls back to a setup screen otherwise. */
     val isReady: Boolean get() = authRepository != null && tradeRepository != null && profileRepository != null && !webClientId.isNullOrBlank()

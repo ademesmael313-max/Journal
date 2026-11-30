@@ -11,17 +11,17 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 
 /** Account settings at `users/{uid}/profile/main`. */
-class ProfileRepository(
-    private val db: FirebaseFirestore,
+open class ProfileRepository(
+    private val db: FirebaseFirestore?,
     private val uidProvider: () -> String?,
 ) {
 
     private fun document() = uidProvider()?.let { uid ->
-        db.collection(USERS).document(uid).collection(PROFILE).document(MAIN)
+        requireNotNull(db).collection(USERS).document(uid).collection(PROFILE).document(MAIN)
     }
 
     /** Emits null until the profile document exists. */
-    fun observeProfile(): Flow<UserProfile?> = callbackFlow {
+    open fun observeProfile(): Flow<UserProfile?> = callbackFlow {
         val ref = document()
         if (ref == null) {
             trySend(null)
@@ -38,7 +38,7 @@ class ProfileRepository(
         awaitClose { registration.remove() }
     }
 
-    suspend fun save(profile: UserProfile): Result<Unit> = runCatching {
+    open suspend fun save(profile: UserProfile): Result<Unit> = runCatching {
         val ref = document() ?: throw IllegalStateException("Not signed in")
         ref.set(profile.copy(updatedAt = System.currentTimeMillis()).toDocument()).await()
         Unit

@@ -14,7 +14,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
       - uses: gradle/actions/setup-gradle@v4
       # Optional: base64-encoded google-services.json as a repository secret.
       - name: Restore Firebase configuration
@@ -25,7 +24,15 @@ jobs:
             printf '%s' "$FIREBASE_CONFIG" | base64 --decode > app/google-services.json
           fi
       - name: Test and assemble
-        run: ./gradlew testDebugUnitTest assembleDebug
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon testDebugUnitTest assembleDebug 2>&1 | tee build-output.txt || {
+            grep -E '(^e: |^\* |^> |^Execution failed|^FAILURE:|^Could not|^  > )' build-output.txt | head -60 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            exit 1
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: ledgerline-debug-apk

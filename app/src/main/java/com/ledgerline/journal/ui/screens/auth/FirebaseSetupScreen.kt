@@ -9,10 +9,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.ledgerline.journal.ui.components.LedgerCard
+import com.ledgerline.journal.ui.components.SecondaryButton
 import com.ledgerline.journal.ui.theme.TextSecondary
 
 @Composable
-fun FirebaseSetupScreen(firebaseConfigured: Boolean, webClientIdPresent: Boolean) {
+fun FirebaseSetupScreen(firebaseConfigured: Boolean, webClientIdPresent: Boolean, onGuest: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Spacer(Modifier.height(42.dp))
         Text("LEDGERLINE / SETUP", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
@@ -25,6 +26,8 @@ fun FirebaseSetupScreen(firebaseConfigured: Boolean, webClientIdPresent: Boolean
             Spacer(Modifier.height(16.dp))
             Text("3  Place google-services.json in the app folder and rebuild.")
         }
+        SecondaryButton("Continue on this device", onGuest)
+        Text("Guest trades stay on this device and do not automatically sync.", color = TextSecondary)
         Text("See firebase-setup.md in the project for security rules and complete instructions. Firebase configured: $firebaseConfigured · OAuth client found: $webClientIdPresent", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
     }
 }
