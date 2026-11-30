@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ledgerline mark: three rising candles crossed by a trend line.
+     Content is kept inside the 66dp safe zone (21..87) of the 108dp adaptive canvas. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- trend line -->
+    <path
+        android:pathData="M27,76 L45,62 L59,66 L82,36"
+        android:strokeColor="#FF8B74FF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="5.5" />
+
+    <!-- candle wicks -->
+    <path
+        android:pathData="M33,52 L33,80 M52,38 L52,66 M71,24 L71,52"
+        android:strokeColor="#FF3DDC97"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.5" />
+
+    <!-- candle bodies -->
+    <path
+        android:pathData="M28,58 h10 v16 h-10 z"
+        android:fillColor="#FF3DDC97" />
+    <path
+        android:pathData="M47,44 h10 v16 h-10 z"
+        android:fillColor="#FF3DDC97" />
+    <path
+        android:pathData="M66,30 h10 v16 h-10 z"
+        android:fillColor="#FF3DDC97" />
+</vector>

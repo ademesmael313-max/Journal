@@ -1,0 +1,65 @@
+package com.ledgerline.journal.ui.screens.trade
+
+import android.widget.Toast
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ledgerline.journal.data.model.*
+import com.ledgerline.journal.ui.components.*
+import com.ledgerline.journal.ui.theme.*
+import com.ledgerline.journal.util.Format
+
+@Composable
+fun TradeEditorScreen(viewModel: TradeEditorViewModel, onBack: () -> Unit, onSaved: () -> Unit) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val f = state.form
+    val context = LocalContext.current
+    LaunchedEffect(viewModel) { viewModel.events.collect { when (it) {
+        EditorEvent.Saved, EditorEvent.Deleted -> onSaved()
+        is EditorEvent.Error -> Toast.makeText(context, it.message, Toast.LENGTH_LONG).show()
+    } } }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LedgerTopBar(if (state.isNew) "New trade" else "Edit trade", onBack = onBack)
+        if (state.loading) { CircularProgressIndicator(); return@Column }
+        Eyebrow("01 / THE POSITION", color = Signal)
+        LedgerTextField(f.symbol, { v -> viewModel.update { it.copy(symbol = v) } }, "Symbol", placeholder = "e.g. BTCUSD", isError = state.errors.containsKey("symbol"), supportingText = state.errors["symbol"])
+        OptionPicker("Asset class", AssetClass.entries, f.assetClass, { it.label }, { v -> v?.let { viewModel.update { form -> form.copy(assetClass = it) } } }, allowClear = false)
+        SegmentedControl(Side.entries, f.side, { it.label }, viewModel::setSide)
+        LedgerTextField(f.timeframe, { v -> viewModel.update { it.copy(timeframe = v) } }, "Timeframe", placeholder = "e.g. 1H")
+        NumberField(f.quantity, { v -> viewModel.update { it.copy(quantity = v) } }, "Quantity", isError = state.errors.containsKey("quantity"), supportingText = state.errors["quantity"])
+        NumberField(f.entryPrice, { v -> viewModel.update { it.copy(entryPrice = v) } }, "Entry price", isError = state.errors.containsKey("entryPrice"), supportingText = state.errors["entryPrice"])
+        NumberField(f.stopLoss, { v -> viewModel.update { it.copy(stopLoss = v) } }, "Stop loss (optional)", isError = state.errors.containsKey("stopLoss"), supportingText = state.errors["stopLoss"])
+        NumberField(f.takeProfit, { v -> viewModel.update { it.copy(takeProfit = v) } }, "Target (optional)", isError = state.errors.containsKey("takeProfit"), supportingText = state.errors["takeProfit"])
+        NumberField(f.fees, { v -> viewModel.update { it.copy(fees = v) } }, "Fees", isError = state.errors.containsKey("fees"), supportingText = state.errors["fees"])
+        DateTimeField("Entry time", f.entryTime, { it?.let(viewModel::setEntryTime) })
+        SwitchRow("Trade closed", f.isClosed, viewModel::setClosed, subtitle = "Add your exit to calculate performance")
+        if (f.isClosed) {
+            NumberField(f.exitPrice, { v -> viewModel.update { it.copy(exitPrice = v) } }, "Exit price", isError = state.errors.containsKey("exitPrice"), supportingText = state.errors["exitPrice"])
+            DateTimeField("Exit time", f.exitTime, { it?.let(viewModel::setExitTime) }, isError = state.errors.containsKey("exitTime"))
+            state.errors["exitTime"]?.let { Text(it, color = Loss) }
+            Text("Net P&L  ${Format.moneySigned(f.riskPlan(state.profile).pnl, state.currency)}", color = pnlColor(f.riskPlan(state.profile).pnl))
+        }
+        Eyebrow("02 / THE PROCESS", color = Signal)
+        LedgerTextField(f.strategy, { v -> viewModel.update { it.copy(strategy = v) } }, "Strategy")
+        LedgerTextField(f.setup, { v -> viewModel.update { it.copy(setup = v) } }, "Setup")
+        OptionPicker("Session", TradeSession.entries, f.session, { it.label }, { v -> v?.let { viewModel.update { form -> form.copy(session = it) } } }, allowClear = false)
+        OptionPicker("Emotion", Emotion.entries, f.emotion, { "${it.emoji} ${it.label}" }, { v -> viewModel.update { it.copy(emotion = v) } })
+        SwitchRow("Followed my plan", f.followedPlan, { v -> viewModel.update { it.copy(followedPlan = v) } })
+        Text("Execution rating", style = MaterialTheme.typography.titleSmall)
+        StarRating(f.rating, { v -> viewModel.update { it.copy(rating = v) } })
+        Text("Mistakes", style = MaterialTheme.typography.titleSmall)
+        Mistake.entries.chunked(2).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { row.forEach { mistake -> LedgerFilterChip(mistake in f.mistakes, mistake.short, { viewModel.toggleMistake(mistake) }) } } }
+        Text("Tags", style = MaterialTheme.typography.titleSmall)
+        TagEditor(f.tags, viewModel::addTag, viewModel::removeTag)
+        LedgerTextField(f.notes, { v -> viewModel.update { it.copy(notes = v) } }, "Notes", singleLine = false, minLines = 4, placeholder = "What did you learn?")
+        state.errors["save"]?.let { Text(it, color = Loss) }
+        PrimaryButton("Save trade", viewModel::save, loading = state.saving)
+        Spacer(Modifier.height(24.dp))
+    }
+}

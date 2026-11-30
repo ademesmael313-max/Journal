@@ -1,0 +1,35 @@
+package com.ledgerline.journal.ui.navigation
+
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+
+/** Route names used by the single-activity NavHost. */
+object Routes {
+    const val HOME = "home"
+    const val JOURNAL = "journal"
+    const val ANALYTICS = "analytics"
+    const val SETTINGS = "settings"
+
+    const val NEW_TRADE = "new"
+    const val TRADE_DETAIL = "trade/{tradeId}"
+    const val TRADE_EDIT = "trade/{tradeId}/edit"
+    const val ARG_TRADE_ID = "tradeId"
+
+    /** Destinations that show the bottom navigation. */
+    val topLevel: List<String> = listOf(HOME, JOURNAL, ANALYTICS, SETTINGS)
+
+    fun detail(tradeId: String) = "trade/$tradeId"
+    fun edit(tradeId: String) = "trade/$tradeId/edit"
+}
+
+/**
+ * Bottom-bar navigation with the usual "keep each tab's state" behaviour:
+ * pops back to the start destination, saves state and restores it when returning.
+ */
+fun NavHostController.navigateBottom(route: String) {
+    navigate(route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
