@@ -86,13 +86,7 @@ class TradesViewModel(
         val all = list.orEmpty()
         val prof: UserProfile = p ?: UserProfile()
 
-        val filtered = all.asSequence()
-            .filter { matchesQuery(it, f.query) }
-            .filter { matchesResult(it, f.result) }
-            .filter { f.symbols.isEmpty() || it.displaySymbol in f.symbols }
-            .filter { f.strategies.isEmpty() || it.strategy in f.strategies }
-            .filter { f.sessions.isEmpty() || it.session in f.sessions }
-            .toList()
+        val filtered = filterTrades(all, f)
 
         val sorted = when (f.sort) {
             SortOrder.NEWEST -> filtered.sortedByDescending { it.entryTime }
@@ -121,25 +115,6 @@ class TradesViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TradesUiState.Empty)
 
-    private fun matchesQuery(t: Trade, query: String): Boolean {
-        if (query.isBlank()) return true
-        val q = query.trim()
-        return t.displaySymbol.contains(q, ignoreCase = true) ||
-            t.strategy.contains(q, ignoreCase = true) ||
-            t.setup.contains(q, ignoreCase = true) ||
-            t.notes.contains(q, ignoreCase = true) ||
-            t.tags.any { it.contains(q, ignoreCase = true) } ||
-            t.timeframe.equals(q, ignoreCase = true)
-    }
-
-    private fun matchesResult(t: Trade, result: ResultFilter): Boolean = when (result) {
-        ResultFilter.ALL -> true
-        ResultFilter.WINS -> t.isClosed && t.result == Outcome.WIN
-        ResultFilter.LOSSES -> t.isClosed && t.result == Outcome.LOSS
-        ResultFilter.OPEN -> t.isOpen
-        ResultFilter.OFF_PLAN -> !t.followedPlan
-    }
-
     /* ------------------------------ filter actions ------------------------------ */
 
     fun setQuery(query: String) = filters.update { it.copy(query = query) }
@@ -164,4 +139,34 @@ class TradesViewModel(
     }
 
     fun clearFilters() = filters.update { TradeFilters(sort = it.sort) }
+}
+
+/* --------------------------------- filtering -------------------------------- */
+
+/** Symbol, strategy, session, outcome and free-text filters, in the order the journal applies them. */
+internal fun filterTrades(trades: List<Trade>, filters: TradeFilters): List<Trade> =
+    trades
+        .filter { matchesQuery(it, filters.query) }
+        .filter { matchesResult(it, filters.result) }
+        .filter { filters.symbols.isEmpty() || it.displaySymbol in filters.symbols }
+        .filter { filters.strategies.isEmpty() || it.strategy in filters.strategies }
+        .filter { filters.sessions.isEmpty() || it.session in filters.sessions }
+
+internal fun matchesQuery(t: Trade, query: String): Boolean {
+    if (query.isBlank()) return true
+    val q = query.trim()
+    return t.displaySymbol.contains(q, ignoreCase = true) ||
+        t.strategy.contains(q, ignoreCase = true) ||
+        t.setup.contains(q, ignoreCase = true) ||
+        t.notes.contains(q, ignoreCase = true) ||
+        t.tags.any { it.contains(q, ignoreCase = true) } ||
+        t.timeframe.equals(q, ignoreCase = true)
+}
+
+internal fun matchesResult(t: Trade, result: ResultFilter): Boolean = when (result) {
+    ResultFilter.ALL -> true
+    ResultFilter.WINS -> t.isClosed && t.result == Outcome.WIN
+    ResultFilter.LOSSES -> t.isClosed && t.result == Outcome.LOSS
+    ResultFilter.OPEN -> t.isOpen
+    ResultFilter.OFF_PLAN -> !t.followedPlan
 }
