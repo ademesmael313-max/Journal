@@ -38,6 +38,7 @@ class JournalViewModelFactory(
                     profiles,
                     if (guest) null else requireNotNull(container.authRepository),
                     container.googleDriveSyncRepository,
+                    container.notionSyncRepository,
                 )
             else -> throw IllegalArgumentException("Unknown ViewModel: ${modelClass.name}")
         }
