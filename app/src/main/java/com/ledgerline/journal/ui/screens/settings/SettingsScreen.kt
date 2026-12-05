@@ -38,6 +38,12 @@ fun SettingsScreen(viewModel: SettingsViewModel, guest: Boolean = false, onSigne
         SecondaryButton("Share journal as CSV", { val send = Intent(Intent.ACTION_SEND).setType("text/csv").putExtra(Intent.EXTRA_SUBJECT, "Ledgerline journal").putExtra(Intent.EXTRA_TEXT, viewModel.buildCsv()); context.startActivity(Intent.createChooser(send, "Share journal")) })
         SecondaryButton("Back up to Google Drive", { viewModel.backupToGoogleDrive() }, enabled = state.busyLabel == null)
         SecondaryButton("Restore from Google Drive", { viewModel.restoreFromGoogleDrive() }, enabled = state.busyLabel == null)
+        var notionToken by remember(state.notionToken) { mutableStateOf(state.notionToken) }
+        var notionDbId by remember(state.notionDatabaseId) { mutableStateOf(state.notionDatabaseId) }
+        TextField(notionToken, { notionToken = it }, "Notion Integration Token")
+        TextField(notionDbId, { notionDbId = it }, "Notion Database ID")
+        SecondaryButton("Save Notion settings", { viewModel.updateNotionConfig(notionToken, notionDbId) }, enabled = state.busyLabel == null)
+        SecondaryButton("Sync trades to Notion", { viewModel.syncToNotion() }, enabled = state.busyLabel == null)
         SecondaryButton("Add demo trades", viewModel::addDemoTrades, enabled = state.busyLabel == null)
         SecondaryButton(if (guest) "Leave guest mode" else "Sign out", { viewModel.signOut(); onSignedOut() })
         DangerButton("Delete all trades", { confirmDelete = true }, enabled = state.busyLabel == null && state.tradeCount > 0)

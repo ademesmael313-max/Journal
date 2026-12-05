@@ -6,6 +6,7 @@ import com.ledgerline.journal.data.model.Trade
 import com.ledgerline.journal.data.model.UserProfile
 import com.ledgerline.journal.data.repo.AuthRepository
 import com.ledgerline.journal.data.repo.GoogleDriveSyncRepository
+import com.ledgerline.journal.data.repo.NotionSyncRepository
 import com.ledgerline.journal.data.repo.ProfileRepository
 import com.ledgerline.journal.data.repo.TradeRepository
 import com.ledgerline.journal.domain.displaySymbol
@@ -35,6 +36,8 @@ data class SettingsUiState(
     val email: String = "",
     val photoUrl: String? = null,
     val message: String? = null,
+    val notionToken: String = "",
+    val notionDatabaseId: String = "",
 )
 
 sealed interface SettingsEvent {
@@ -46,6 +49,7 @@ class SettingsViewModel(
     profileRepository: ProfileRepository,
     private val authRepository: AuthRepository?,
     private val driveSyncRepository: GoogleDriveSyncRepository,
+    private val notionSyncRepository: NotionSyncRepository,
 ) : JournalViewModel(tradeRepository, profileRepository) {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -70,6 +74,12 @@ class SettingsViewModel(
         }
         viewModelScope.launch {
             trades.collect { list -> _uiState.update { it.copy(tradeCount = list?.size ?: 0) } }
+        }
+        _uiState.update {
+            it.copy(
+                notionToken = notionSyncRepository.getToken(),
+                notionDatabaseId = notionSyncRepository.getDatabaseId(),
+            )
         }
         authRepository?.currentUser()?.let { user ->
             _uiState.update {
@@ -249,6 +259,32 @@ class SettingsViewModel(
                 },
                 onFailure = { e ->
                     _uiState.update { it.copy(busyLabel = null, message = e.message ?: "Google Drive restore failed") }
+                },
+            )
+        }
+    }
+
+    fun updateNotionConfig(token: String, databaseId: String) {
+        notionSyncRepository.saveConfig(token, databaseId)
+        _uiState.update {
+            it.copy(
+                notionToken = token.trim(),
+                notionDatabaseId = databaseId.trim(),
+                message = "Notion settings saved",
+            )
+        }
+    }
+
+    fun syncToNotion() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(busyLabel = "Syncing trades to Notion…") }
+            val currentTrades = trades.value.orEmpty()
+            notionSyncRepository.syncTrades(currentTrades).fold(
+                onSuccess = { msg ->
+                    _uiState.update { it.copy(busyLabel = null, message = msg) }
+                },
+                onFailure = { e ->
+                    _uiState.update { it.copy(busyLabel = null, message = e.message ?: "Notion sync failed") }
                 },
             )
         }
