@@ -222,12 +222,10 @@ class SettingsViewModel(
             val currentTrades = trades.value.orEmpty()
             driveSyncRepository.backupToDrive(currentProfile, currentTrades).fold(
                 onSuccess = { msg ->
-                    _uiState.update { it.copy(busyLabel = null) }
-                    _events.send(SettingsEvent.Message(msg))
+                    _uiState.update { it.copy(busyLabel = null, message = msg) }
                 },
                 onFailure = { e ->
-                    _uiState.update { it.copy(busyLabel = null) }
-                    _events.send(SettingsEvent.Message(e.message ?: "Google Drive backup failed"))
+                    _uiState.update { it.copy(busyLabel = null, message = e.message ?: "Google Drive backup failed") }
                 },
             )
         }
@@ -242,14 +240,15 @@ class SettingsViewModel(
                     backup.trades.forEach { trade ->
                         tradeRepository.upsert(trade)
                     }
-                    _uiState.update { it.copy(busyLabel = null) }
-                    _events.send(
-                        SettingsEvent.Message("Restored ${backup.trades.size} trades from Google Drive")
-                    )
+                    _uiState.update {
+                        it.copy(
+                            busyLabel = null,
+                            message = "Restored ${backup.trades.size} trades from Google Drive",
+                        )
+                    }
                 },
                 onFailure = { e ->
-                    _uiState.update { it.copy(busyLabel = null) }
-                    _events.send(SettingsEvent.Message(e.message ?: "Google Drive restore failed"))
+                    _uiState.update { it.copy(busyLabel = null, message = e.message ?: "Google Drive restore failed") }
                 },
             )
         }
