@@ -33,7 +33,12 @@ class JournalViewModelFactory(
             modelClass.isAssignableFrom(TradeDetailViewModel::class.java) ->
                 TradeDetailViewModel(trades, profiles, tradeId)
             modelClass.isAssignableFrom(SettingsViewModel::class.java) ->
-                SettingsViewModel(trades, profiles, if (guest) null else requireNotNull(container.authRepository))
+                SettingsViewModel(
+                    trades,
+                    profiles,
+                    if (guest) null else requireNotNull(container.authRepository),
+                    container.googleDriveSyncRepository,
+                )
             else -> throw IllegalArgumentException("Unknown ViewModel: ${modelClass.name}")
         }
         return viewModel as T

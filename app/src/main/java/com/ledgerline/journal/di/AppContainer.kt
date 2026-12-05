@@ -6,6 +6,7 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.ledgerline.journal.data.repo.AuthRepository
+import com.ledgerline.journal.data.repo.GoogleDriveSyncRepository
 import com.ledgerline.journal.data.repo.ProfileRepository
 import com.ledgerline.journal.data.repo.TradeRepository
 import com.ledgerline.journal.data.repo.LocalTradeRepository
@@ -47,6 +48,7 @@ class AppContainer(private val app: Application) {
 
     val localTrades = LocalTradeRepository(app)
     val localProfile = LocalProfileRepository(app)
+    val googleDriveSyncRepository = GoogleDriveSyncRepository(app)
 
     /** True when sign-in can actually work; the UI falls back to a setup screen otherwise. */
     val isReady: Boolean get() = authRepository != null && tradeRepository != null && profileRepository != null && !webClientId.isNullOrBlank()

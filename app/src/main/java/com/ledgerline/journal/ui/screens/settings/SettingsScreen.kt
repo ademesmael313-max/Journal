@@ -36,6 +36,8 @@ fun SettingsScreen(viewModel: SettingsViewModel, guest: Boolean = false, onSigne
         PrimaryButton("Save preferences", viewModel::saveProfile, enabled = state.dirty && balance.toDoubleOrNull()?.let { it > 0 } == true && risk.toDoubleOrNull()?.let { it > 0 && it <= 100 } == true, loading = state.saving)
         Text("Journal tools", style = MaterialTheme.typography.titleLarge)
         SecondaryButton("Share journal as CSV", { val send = Intent(Intent.ACTION_SEND).setType("text/csv").putExtra(Intent.EXTRA_SUBJECT, "Ledgerline journal").putExtra(Intent.EXTRA_TEXT, viewModel.buildCsv()); context.startActivity(Intent.createChooser(send, "Share journal")) })
+        SecondaryButton("Back up to Google Drive", { viewModel.backupToGoogleDrive() }, enabled = state.busyLabel == null)
+        SecondaryButton("Restore from Google Drive", { viewModel.restoreFromGoogleDrive() }, enabled = state.busyLabel == null)
         SecondaryButton("Add demo trades", viewModel::addDemoTrades, enabled = state.busyLabel == null)
         SecondaryButton(if (guest) "Leave guest mode" else "Sign out", { viewModel.signOut(); onSignedOut() })
         DangerButton("Delete all trades", { confirmDelete = true }, enabled = state.busyLabel == null && state.tradeCount > 0)
