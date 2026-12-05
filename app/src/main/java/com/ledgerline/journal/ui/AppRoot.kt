@@ -55,16 +55,10 @@ import com.ledgerline.journal.ui.screens.trades.TradesViewModel
  */
 @Composable
 fun AppRoot(container: AppContainer) {
-    var guest by remember { mutableStateOf(false) }
-    if (guest) {
-        MainApp(container, guest = true, onGuestExit = { guest = false })
-        return
-    }
     if (!container.isReady) {
         FirebaseSetupScreen(
             firebaseConfigured = container.firebaseConfigured,
             webClientIdPresent = !container.webClientId.isNullOrBlank(),
-            onGuest = { guest = true },
         )
         return
     }
@@ -78,7 +72,7 @@ fun AppRoot(container: AppContainer) {
     val current = user
 
     if (current == null) {
-        SignInScreen(webClientId = webClientId, authRepository = authRepository, onGuest = { guest = true })
+        SignInScreen(webClientId = webClientId, authRepository = authRepository)
         return
     }
 

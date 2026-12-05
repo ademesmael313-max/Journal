@@ -46,7 +46,6 @@ class AuthRepository(
             .requestIdToken(webClientId)
             .requestEmail()
             .requestProfile()
-            .requestScopes(DRIVE_APP_DATA_SCOPE)
             .build()
         return GoogleSignIn.getClient(context, options).signInIntent
     }
