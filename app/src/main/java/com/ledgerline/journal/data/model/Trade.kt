@@ -30,6 +30,7 @@ data class Trade(
     /** Self-rated execution quality, 1 (poor) .. 5 (textbook). */
     val rating: Int = 3,
     val notes: String = "",
+    val screenshotUri: String? = null,
     val createdAt: Long = 0L,
     val updatedAt: Long = 0L,
 ) {
