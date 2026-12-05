@@ -26,3 +26,6 @@ captures/
 
 # Secrets used by the GitHub Actions build
 .env
+
+# Kotlin build cache
+.kotlin/
