@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -60,6 +60,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -125,6 +126,64 @@ fun SignInScreen(
         }
     }
 
+    SignInContent(
+        isCreateAccount = isCreateAccount,
+        displayName = displayName,
+        email = email,
+        password = password,
+        loading = loading,
+        error = error,
+        onModeChange = { create ->
+            isCreateAccount = create
+            error = null
+        },
+        onDisplayNameChange = { displayName = it },
+        onEmailChange = { email = it },
+        onPasswordChange = { password = it },
+        onSubmit = {
+            loading = true
+            error = null
+            scope.launch {
+                val result = if (isCreateAccount) {
+                    authRepository.createAccountWithEmail(email, password, displayName)
+                } else {
+                    authRepository.signInWithEmail(email, password)
+                }
+                result.fold(
+                    onSuccess = { loading = false },
+                    onFailure = { e ->
+                        loading = false
+                        error = friendlyMessage(e)
+                    },
+                )
+            }
+        },
+        onGoogle = {
+            loading = true
+            error = null
+            launcher.launch(authRepository.signInIntent(webClientId))
+        },
+        onGuest = onGuest,
+    )
+}
+
+/** Stateless sign-in body, split out so it can be rendered in @Preview without Firebase. */
+@Composable
+fun SignInContent(
+    isCreateAccount: Boolean,
+    displayName: String,
+    email: String,
+    password: String,
+    loading: Boolean,
+    error: String?,
+    onModeChange: (Boolean) -> Unit = {},
+    onDisplayNameChange: (String) -> Unit = {},
+    onEmailChange: (String) -> Unit = {},
+    onPasswordChange: (String) -> Unit = {},
+    onSubmit: () -> Unit = {},
+    onGoogle: () -> Unit = {},
+    onGuest: () -> Unit = {},
+) {
     Box(modifier = Modifier.fillMaxSize().background(Ink)) {
         AnimatedMesh()
 
@@ -150,7 +209,7 @@ fun SignInScreen(
 
             Spacer(Modifier.height(44.dp))
 
-            LedgerCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(18.dp)) {
+            LedgerCard(contentPadding = PaddingValues(18.dp)) {
                 FeatureRow(Icons.Rounded.ShowChart, "Log the numbers", "Entry, exit, stop, target, size, fees — P&L and R-multiple calculated for you.", Cyan)
                 Spacer(Modifier.height(16.dp))
                 FeatureRow(Icons.Rounded.Psychology, "Log the mindset", "Emotion, mistakes, plan adherence and a self-rating for every single trade.", Signal)
@@ -160,7 +219,7 @@ fun SignInScreen(
 
             Spacer(Modifier.height(24.dp))
 
-            LedgerCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(18.dp)) {
+            LedgerCard(contentPadding = PaddingValues(18.dp)) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -172,13 +231,13 @@ fun SignInScreen(
                     AuthModeTab(
                         label = "Sign in",
                         selected = !isCreateAccount,
-                        onClick = { isCreateAccount = false; error = null },
+                        onClick = { onModeChange(false) },
                         modifier = Modifier.weight(1f),
                     )
                     AuthModeTab(
                         label = "Create account",
                         selected = isCreateAccount,
-                        onClick = { isCreateAccount = true; error = null },
+                        onClick = { onModeChange(true) },
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -189,7 +248,7 @@ fun SignInScreen(
                     Column {
                         OutlinedTextField(
                             value = displayName,
-                            onValueChange = { displayName = it },
+                            onValueChange = onDisplayNameChange,
                             label = { Text("Display name") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
@@ -202,7 +261,7 @@ fun SignInScreen(
 
                 OutlinedTextField(
                     value = email,
-                    onValueChange = { email = it },
+                    onValueChange = onEmailChange,
                     label = { Text("Email") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
@@ -213,7 +272,7 @@ fun SignInScreen(
                 Spacer(Modifier.height(10.dp))
                 OutlinedTextField(
                     value = password,
-                    onValueChange = { password = it },
+                    onValueChange = onPasswordChange,
                     label = { Text("Password") },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
@@ -227,24 +286,7 @@ fun SignInScreen(
                     text = if (isCreateAccount) "Create account" else "Sign in",
                     loading = loading,
                     enabled = !loading && email.isNotBlank() && password.length >= 6,
-                    onClick = {
-                        loading = true
-                        error = null
-                        scope.launch {
-                            val result = if (isCreateAccount) {
-                                authRepository.createAccountWithEmail(email, password, displayName)
-                            } else {
-                                authRepository.signInWithEmail(email, password)
-                            }
-                            result.fold(
-                                onSuccess = { loading = false },
-                                onFailure = { e ->
-                                    loading = false
-                                    error = friendlyMessage(e)
-                                },
-                            )
-                        }
-                    },
+                    onClick = onSubmit,
                 )
             }
 
@@ -254,11 +296,7 @@ fun SignInScreen(
 
             GoogleButton(
                 loading = loading,
-                onClick = {
-                    loading = true
-                    error = null
-                    launcher.launch(authRepository.signInIntent(webClientId))
-                },
+                onClick = onGoogle,
             )
 
             Spacer(Modifier.height(12.dp))
@@ -310,7 +348,7 @@ private fun Wordmark() {
 }
 
 @Composable
-private fun FeatureRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, body: String, tint: Color) {
+private fun FeatureRow(icon: ImageVector, title: String, body: String, tint: Color) {
     Row(verticalAlignment = Alignment.Top) {
         Box(
             modifier = Modifier

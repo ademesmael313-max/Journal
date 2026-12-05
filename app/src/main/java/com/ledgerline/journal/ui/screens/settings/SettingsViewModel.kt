@@ -2,7 +2,6 @@ package com.ledgerline.journal.ui.screens.settings
 
 import androidx.lifecycle.viewModelScope
 import com.ledgerline.journal.data.demo.DemoTrades
-import com.ledgerline.journal.data.model.Trade
 import com.ledgerline.journal.data.model.UserProfile
 import com.ledgerline.journal.data.repo.AuthRepository
 import com.ledgerline.journal.data.repo.GoogleDriveSyncRepository
@@ -240,7 +239,7 @@ class SettingsViewModel(
                 onSuccess = { backup ->
                     profileRepository.save(backup.profile)
                     backup.trades.forEach { trade ->
-                        tradeRepository.upsert(trade)
+                        tradeRepository.save(trade)
                     }
                     _uiState.update { it.copy(busyLabel = null) }
                     _events.send(

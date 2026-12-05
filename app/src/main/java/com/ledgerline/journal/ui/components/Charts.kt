@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,7 +21,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,6 +37,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -54,7 +55,6 @@ import com.ledgerline.journal.ui.theme.pnlColor
 import com.ledgerline.journal.util.Format
 import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.roundToInt
 
 /**
  * Equity curve with a gradient fill, a wipe-in reveal and a pulsing end marker.
@@ -91,7 +91,7 @@ fun EquityCurve(
                 color = TextMuted.copy(alpha = 0.4f),
                 start = Offset(0f, size.height / 2f),
                 end = Offset(size.width, size.height / 2f),
-                pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8f, 10f)),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 10f)),
             )
             return@Canvas
         }
@@ -343,84 +343,6 @@ fun ComparisonBar(
     }
 }
 
-/**
- * Tiny R-multiple readout: five dots, filled from the middle outwards.
- * A +2R trade lights two dots to the right, a −1R trade one dot to the left.
- */
-@Composable
-fun RStrip(r: Double?, modifier: Modifier = Modifier, dotSize: Dp = 5.dp) {
-    val color = when {
-        r == null -> TextMuted
-        r > 0.05 -> Profit
-        r < -0.05 -> Loss
-        else -> TextMuted
-    }
-    val filled = when {
-        r == null -> 0
-        r > 0 -> r.roundToInt().coerceIn(1, 3)
-        r < 0 -> (-r).roundToInt().coerceIn(1, 3)
-        else -> 0
-    }
-    val direction = when {
-        r == null -> 0
-        r > 0 -> 1
-        r < 0 -> -1
-        else -> 0
-    }
-
-    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-        repeat(3) { index ->
-            val distanceFromCenter = 3 - index
-            val isFilled = direction < 0 && distanceFromCenter <= filled
-            Dot(isFilled, color, dotSize)
-            if (index != 2) Spacer(Modifier.width(2.dp))
-        }
-        Spacer(Modifier.width(2.dp))
-        Dot(filled == 0 || direction == 0, TextSecondary, dotSize)
-        Spacer(Modifier.width(2.dp))
-        repeat(3) { index ->
-            val distanceFromCenter = index + 1
-            val isFilled = direction > 0 && distanceFromCenter <= filled
-            Dot(isFilled, color, dotSize)
-            if (index != 2) Spacer(Modifier.width(2.dp))
-        }
-    }
-}
-
-@Composable
-private fun Dot(filled: Boolean, color: Color, size: Dp) {
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(if (filled) color else color.copy(alpha = 0.22f)),
-    )
-}
-
-/** Bare sparkline for stat tiles. */
-@Composable
-fun Sparkline(
-    values: List<Double>,
-    modifier: Modifier = Modifier,
-    color: Color = Signal,
-) {
-    Canvas(modifier = modifier) {
-        if (values.size < 2) return@Canvas
-        val minValue = values.min()
-        val maxValue = values.max()
-        val span = (maxValue - minValue).takeIf { it > 0.0001 } ?: 1.0
-        val stepX = size.width / (values.size - 1)
-        val path = Path()
-        values.forEachIndexed { index, value ->
-            val normalized = ((value - minValue) / span).toFloat()
-            val x = index * stepX
-            val y = 2.dp.toPx() + (size.height - 4.dp.toPx()) * (1f - normalized)
-            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
-        }
-        drawPath(path, color = color, style = Stroke(1.8.dp.toPx(), cap = StrokeCap.Round))
-    }
-}
-
 /** Section wrapper with padding used by analytics charts. */
 @Composable
 fun ChartFrame(
@@ -430,7 +352,7 @@ fun ChartFrame(
     trailing: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    LedgerCard(modifier = modifier, contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
+    LedgerCard(modifier = modifier, contentPadding = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, color = White)

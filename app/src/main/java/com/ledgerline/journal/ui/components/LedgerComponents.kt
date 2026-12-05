@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,26 +34,32 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.ledgerline.journal.data.model.AssetClass
 import com.ledgerline.journal.data.model.Side
-import com.ledgerline.journal.data.model.TradeSession
+import com.ledgerline.journal.data.model.Trade
+import com.ledgerline.journal.domain.displaySymbol
+import com.ledgerline.journal.domain.pnl
+import com.ledgerline.journal.domain.r
+import com.ledgerline.journal.ui.theme.GlassEdge
+import com.ledgerline.journal.ui.theme.GlassEdgeSoft
 import com.ledgerline.journal.ui.theme.Loss
 import com.ledgerline.journal.ui.theme.Profit
 import com.ledgerline.journal.ui.theme.Signal
 import com.ledgerline.journal.ui.theme.TextMuted
 import com.ledgerline.journal.ui.theme.TextSecondary
+import com.ledgerline.journal.ui.theme.White
 import com.ledgerline.journal.ui.theme.pnlColor
 import com.ledgerline.journal.util.Format
 
+/* --------------------------------- surfaces -------------------------------- */
+
 /**
- * The workhorse surface: a soft vertical gradient, a hairline border and an optional coloured
+ * The workhorse surface: a soft vertical gradient, a hairline glass edge and an optional coloured
  * accent rail on the left. Everything else in the app is built on top of it.
  */
 @Composable
@@ -62,16 +67,20 @@ fun LedgerCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     accent: Color? = null,
-    corner: Dp = 24.dp,
+    corner: Dp = 22.dp,
     contentPadding: PaddingValues = PaddingValues(16.dp),
+    fill: Brush? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(corner)
     val colors = MaterialTheme.colorScheme
-    val background = Brush.verticalGradient(
+    val background = fill ?: Brush.verticalGradient(
         colors = listOf(colors.surfaceContainerHigh, colors.surface),
         startY = 0f,
-        endY = 420f,
+        endY = 640f,
+    )
+    val edge = Brush.linearGradient(
+        colors = listOf(GlassEdge, colors.outline.copy(alpha = 0.55f), GlassEdgeSoft),
     )
     val click = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
 
@@ -79,7 +88,7 @@ fun LedgerCard(
         modifier = modifier
             .clip(shape)
             .background(background, shape)
-            .border(1.dp, colors.outline.copy(alpha = 0.6f), shape)
+            .border(1.dp, edge, shape)
             .then(click),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -100,6 +109,100 @@ fun LedgerCard(
                 .padding(contentPadding),
             content = content,
         )
+    }
+}
+
+/** Rounded icon chip used in list rows, metric tiles and settings. */
+@Composable
+fun IconTile(
+    icon: ImageVector,
+    tint: Color,
+    modifier: Modifier = Modifier,
+    size: Dp = 38.dp,
+    iconSize: Dp = 18.dp,
+) {
+    val shape = RoundedCornerShape(size * 0.34f)
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    listOf(tint.copy(alpha = 0.20f), tint.copy(alpha = 0.08f)),
+                ),
+            )
+            .border(1.dp, tint.copy(alpha = 0.22f), shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(iconSize))
+    }
+}
+
+/** Small tinted chip for deltas and trends, e.g. "+4.2% this month". */
+@Composable
+fun DeltaChip(
+    text: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(100.dp))
+            .background(color.copy(alpha = 0.15f))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(11.dp))
+        }
+        Text(text, color = color, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+    }
+}
+
+/* ---------------------------------- headers -------------------------------- */
+
+/** Eyebrow dot + page title + subtitle, with an optional trailing action. */
+@Composable
+fun ScreenHeader(
+    eyebrow: String,
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    accent: Color = Signal,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(5.dp)
+                        .clip(CircleShape)
+                        .background(accent),
+                )
+                Spacer(Modifier.width(7.dp))
+                Eyebrow(eyebrow, color = accent)
+            }
+            Spacer(Modifier.height(7.dp))
+            Text(
+                title,
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (subtitle != null) {
+                Spacer(Modifier.height(4.dp))
+                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+            }
+        }
+        if (trailing != null) {
+            Spacer(Modifier.width(12.dp))
+            trailing()
+        }
     }
 }
 
@@ -143,57 +246,86 @@ fun SectionHeader(
     }
 }
 
-/** A single metric: label on top, big number, optional caption. */
+/** Day / group label with a hairline rule trailing off to the right. */
 @Composable
-fun StatTile(
+fun GroupHeader(
+    label: String,
+    modifier: Modifier = Modifier,
+    trailing: String? = null,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            label.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            color = TextMuted,
+            letterSpacing = 1.2.sp,
+        )
+        Spacer(Modifier.width(10.dp))
+        Box(
+            Modifier
+                .weight(1f)
+                .height(1.dp)
+                .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+        )
+        if (trailing != null) {
+            Spacer(Modifier.width(10.dp))
+            Text(trailing, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+        }
+    }
+}
+
+/* ---------------------------------- metrics -------------------------------- */
+
+/** Metric tile with an icon chip — used in the dashboard and insight grids. */
+@Composable
+fun MetricTile(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
     caption: String? = null,
+    icon: ImageVector? = null,
+    tint: Color = Signal,
     valueColor: Color = MaterialTheme.colorScheme.onSurface,
-    accent: Color? = null,
 ) {
     LedgerCard(
         modifier = modifier,
-        accent = accent,
-        corner = 18.dp,
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 13.dp),
+        corner = 20.dp,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
     ) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = TextMuted)
-        Spacer(Modifier.height(5.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) {
+                IconTile(icon, tint, size = 30.dp, iconSize = 15.dp)
+                Spacer(Modifier.width(9.dp))
+            }
+            Text(
+                label.uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                color = TextMuted,
+                letterSpacing = 0.9.sp,
+                maxLines = 1,
+            )
+        }
+        Spacer(Modifier.height(10.dp))
         Text(
-            text = value,
+            value,
             style = MaterialTheme.typography.headlineSmall,
             color = valueColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         if (caption != null) {
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(3.dp))
             Text(caption, style = MaterialTheme.typography.bodySmall, color = TextSecondary, maxLines = 1)
         }
     }
 }
 
-/** Coloured money text — the most repeated element in the app. */
-@Composable
-fun PnlText(
-    value: Double,
-    currency: String,
-    modifier: Modifier = Modifier,
-    signed: Boolean = true,
-    compact: Boolean = false,
-    hideAmounts: Boolean = false,
-    style: TextStyle = MaterialTheme.typography.titleMedium,
-) {
-    val text = when {
-        hideAmounts -> "••••"
-        compact -> Format.compact(value, currency, signed = signed)
-        signed -> Format.moneySigned(value, currency)
-        else -> Format.money(value, currency)
-    }
-    Text(text = text, modifier = modifier, color = pnlColor(value), style = style, maxLines = 1)
-}
+/* ---------------------------------- badges --------------------------------- */
 
 @Composable
 fun SideBadge(side: Side, modifier: Modifier = Modifier) {
@@ -210,27 +342,6 @@ fun SideBadge(side: Side, modifier: Modifier = Modifier) {
         Icon(icon, contentDescription = side.label, tint = color, modifier = Modifier.size(11.dp))
         Text(side.label, color = color, style = MaterialTheme.typography.labelSmall)
     }
-}
-
-@Composable
-fun SessionBadge(session: TradeSession, modifier: Modifier = Modifier) {
-    Pill(
-        text = session.label,
-        modifier = modifier,
-        color = Signal.copy(alpha = 0.14f),
-        textColor = MaterialTheme.colorScheme.primary,
-    )
-}
-
-/** Coloured dot that identifies the asset class at a glance. */
-@Composable
-fun AssetDot(assetClass: AssetClass, modifier: Modifier = Modifier, size: Dp = 8.dp) {
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(Color(assetClass.tintHex)),
-    )
 }
 
 /** Small rounded label used for tags, filters and badges. */
@@ -256,6 +367,8 @@ fun Pill(
         Text(text, color = textColor, style = MaterialTheme.typography.labelSmall, maxLines = 1)
     }
 }
+
+/* ----------------------------------- rows ---------------------------------- */
 
 /** Label on the left, value on the right — the detail screen's workhorse. */
 @Composable
@@ -292,6 +405,96 @@ fun InfoRow(
 fun LedgerDivider(modifier: Modifier = Modifier) {
     HorizontalDivider(modifier = modifier, color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
 }
+
+/** One trade as a tappable glass card: monogram, symbol, meta and coloured P&L. */
+@Composable
+fun TradeCard(
+    trade: Trade,
+    currency: String,
+    hideAmounts: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val tint = Color(trade.assetClass.tintHex)
+    val monogramShape = RoundedCornerShape(14.dp)
+    val pnlTint = if (trade.isOpen) Signal else pnlColor(trade.pnl)
+    val meta = listOf(trade.timeframe, trade.strategy.ifBlank { trade.assetClass.label })
+        .filter { it.isNotBlank() }
+        .joinToString(" · ")
+
+    LedgerCard(
+        modifier = modifier.fillMaxWidth(),
+        onClick = onClick,
+        corner = 20.dp,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 13.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(monogramShape)
+                    .background(
+                        Brush.linearGradient(
+                            listOf(tint.copy(alpha = 0.24f), tint.copy(alpha = 0.08f)),
+                        ),
+                    )
+                    .border(1.dp, tint.copy(alpha = 0.30f), monogramShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    trade.displaySymbol.take(2).uppercase(),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = tint,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        trade.displaySymbol,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Spacer(Modifier.width(7.dp))
+                    SideBadge(trade.side)
+                }
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    meta,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = when {
+                        trade.isOpen -> "Open"
+                        hideAmounts -> "••••"
+                        else -> Format.moneySigned(trade.pnl, currency)
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = pnlTint,
+                    maxLines = 1,
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    if (trade.isOpen) trade.session.label else Format.r(trade.r),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextMuted,
+                )
+            }
+        }
+    }
+}
+
+/* --------------------------------- states ---------------------------------- */
 
 /** Decorative empty state with faint orbital rings behind the icon. */
 @Composable
@@ -342,17 +545,6 @@ fun EmptyState(
     }
 }
 
-/** Stack of key/value rows separated by hairlines. */
-@Composable
-fun InfoGrid(rows: List<Pair<String, String>>, modifier: Modifier = Modifier) {
-    Column(modifier = modifier) {
-        rows.forEachIndexed { index, (label, value) ->
-            InfoRow(label = label, value = value)
-            if (index != rows.lastIndex) LedgerDivider()
-        }
-    }
-}
-
 /** Tiny all-caps label used above titles. */
 @Composable
 fun Eyebrow(text: String, modifier: Modifier = Modifier, color: Color = TextMuted) {
@@ -364,29 +556,4 @@ fun Eyebrow(text: String, modifier: Modifier = Modifier, color: Color = TextMute
         fontWeight = FontWeight.SemiBold,
         letterSpacing = 1.2.sp,
     )
-}
-
-/** Thin gradient rule used under headers. */
-@Composable
-fun GradientRule(modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(1.dp)
-            .background(
-                Brush.horizontalGradient(
-                    colors = listOf(Color.Transparent, Signal.copy(alpha = 0.55f), Color.Transparent),
-                ),
-            ),
-    )
-}
-
-/** Coloured dot + text, used in legends. */
-@Composable
-fun LegendItem(color: Color, label: String, modifier: Modifier = Modifier) {
-    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(7.dp).clip(CircleShape).background(color))
-        Spacer(Modifier.width(6.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-    }
 }

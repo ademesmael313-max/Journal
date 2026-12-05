@@ -38,3 +38,20 @@ val White = Color(0xFFFFFFFF)
 
 /** Translucent scrims used on imagery / charts. */
 val Scrim = Color(0xB207090E)
+
+/* --------------------------- depth & atmosphere --------------------------- */
+
+/** Vertical page wash: a touch of blue at the top, near-black at the bottom. */
+val BackdropTop = Color(0xFF0B111B)
+val BackdropBottom = Color(0xFF05070C)
+
+/** Violet bloom behind headers and hero cards. */
+val SignalBloom = Color(0xFF6C4BFF)
+val CyanBloom = Color(0xFF19B8CF)
+
+/** Hairline highlight along the top edge of glass surfaces. */
+val GlassEdge = Color(0x1FFFFFFF)
+val GlassEdgeSoft = Color(0x0AFFFFFF)
+
+val ProfitSoft = Color(0xFF8CF0C8)
+val LossSoft = Color(0xFFFF9AA6)

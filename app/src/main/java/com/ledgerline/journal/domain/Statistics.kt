@@ -2,7 +2,6 @@ package com.ledgerline.journal.domain
 
 import com.ledgerline.journal.data.model.Outcome
 import com.ledgerline.journal.data.model.Trade
-import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth

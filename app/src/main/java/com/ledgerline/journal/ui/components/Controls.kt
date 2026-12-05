@@ -1,5 +1,6 @@
 package com.ledgerline.journal.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,11 +40,9 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -122,7 +121,7 @@ fun SecondaryButton(
             .fillMaxWidth()
             .height(52.dp),
         shape = RoundedCornerShape(16.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, OutlineStrong),
+        border = BorderStroke(1.dp, OutlineStrong),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
         contentPadding = PaddingValues(horizontal = 20.dp),
     ) {
@@ -162,21 +161,6 @@ fun DangerButton(
             Spacer(Modifier.width(8.dp))
         }
         Text(text, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-    }
-}
-
-@Composable
-fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null) {
-    TextButton(
-        onClick = onClick,
-        modifier = modifier,
-        colors = ButtonDefaults.textButtonColors(contentColor = TextSecondary),
-    ) {
-        if (icon != null) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-        }
-        Text(text, style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -480,30 +464,6 @@ fun SwitchRow(
                 uncheckedBorderColor = OutlineStrong,
             ),
         )
-    }
-}
-
-/** Yes / no toggle rendered as two chips — reads better than a switch for "did I follow my plan?". */
-@Composable
-fun BinaryChoice(
-    title: String,
-    subtitle: String?,
-    value: Boolean,
-    onChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-    trueLabel: String = "Yes",
-    falseLabel: String = "No",
-) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-        if (subtitle != null) {
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            LedgerFilterChip(selected = value, label = trueLabel, onClick = { onChange(true) }, icon = Icons.Rounded.Check)
-            LedgerFilterChip(selected = !value, label = falseLabel, onClick = { onChange(false) }, icon = Icons.Rounded.Close)
-        }
     }
 }
 

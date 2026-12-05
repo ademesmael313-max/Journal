@@ -7,6 +7,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.ledgerline.journal.ui.AppRoot
+import com.ledgerline.journal.ui.theme.LedgerBackdrop
 import com.ledgerline.journal.ui.theme.LedgerlineTheme
 
 class MainActivity : ComponentActivity() {
@@ -22,7 +23,9 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             LedgerlineTheme {
-                AppRoot(container = container)
+                LedgerBackdrop {
+                    AppRoot(container = container)
+                }
             }
         }
     }

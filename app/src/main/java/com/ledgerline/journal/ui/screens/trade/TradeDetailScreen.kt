@@ -1,61 +1,347 @@
 package com.ledgerline.journal.ui.screens.trade
 
 import android.widget.Toast
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.ledgerline.journal.domain.*
-import com.ledgerline.journal.ui.components.*
-import com.ledgerline.journal.ui.theme.*
-import com.ledgerline.journal.util.*
+import com.ledgerline.journal.data.model.Trade
+import com.ledgerline.journal.domain.displaySymbol
+import com.ledgerline.journal.domain.pnl
+import com.ledgerline.journal.domain.r
+import com.ledgerline.journal.domain.result
+import com.ledgerline.journal.ui.components.ConfirmDialog
+import com.ledgerline.journal.ui.components.DangerButton
+import com.ledgerline.journal.ui.components.Eyebrow
+import com.ledgerline.journal.ui.components.InfoRow
+import com.ledgerline.journal.ui.components.LedgerCard
+import com.ledgerline.journal.ui.components.LedgerDivider
+import com.ledgerline.journal.ui.components.LedgerTopBar
+import com.ledgerline.journal.ui.components.Pill
+import com.ledgerline.journal.ui.components.PrimaryButton
+import com.ledgerline.journal.ui.components.SecondaryButton
+import com.ledgerline.journal.ui.components.SideBadge
+import com.ledgerline.journal.ui.theme.Amber
+import com.ledgerline.journal.ui.theme.GlassEdgeSoft
+import com.ledgerline.journal.ui.theme.Loss
+import com.ledgerline.journal.ui.theme.Profit
+import com.ledgerline.journal.ui.theme.Signal
+import com.ledgerline.journal.ui.theme.SignalSoft
+import com.ledgerline.journal.ui.theme.TextMuted
+import com.ledgerline.journal.ui.theme.TextSecondary
+import com.ledgerline.journal.ui.theme.White
+import com.ledgerline.journal.ui.theme.pnlColor
+import com.ledgerline.journal.util.Format
+import com.ledgerline.journal.util.TimeUtils
 
 @Composable
 fun TradeDetailScreen(viewModel: TradeDetailViewModel, onBack: () -> Unit, onEdit: (String) -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var confirm by remember { mutableStateOf(false) }
-    LaunchedEffect(viewModel) { viewModel.events.collect { when (it) {
-        is DetailEvent.Deleted -> onBack()
-        is DetailEvent.Duplicated -> { Toast.makeText(context, "Trade duplicated", Toast.LENGTH_SHORT).show(); onBack() }
-        is DetailEvent.Error -> Toast.makeText(context, it.message, Toast.LENGTH_LONG).show()
-    } } }
-    if (confirm) ConfirmDialog("Delete trade?", "This cannot be undone.", "Delete", { confirm = false; viewModel.delete() }, { confirm = false }, destructive = true)
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        LedgerTopBar("Trade details", onBack = onBack)
-        if (state.loading) CircularProgressIndicator()
-        if (state.notFound) Text("Trade not found.")
-        state.trade?.let { t ->
-            Eyebrow("${t.assetClass.label} / ${t.side.label}", color = Signal)
-            Text(t.displaySymbol, style = MaterialTheme.typography.headlineLarge)
-            LedgerCard {
-                Eyebrow(if (t.isOpen) "OPEN POSITION" else "REALIZED P&L")
-                Text(if (t.isOpen) "Open" else if (state.hideAmounts) "••••" else Format.moneySigned(t.pnl, state.currency), style = MaterialTheme.typography.headlineMedium, color = if (t.isOpen) Signal else pnlColor(t.pnl))
-                if (!t.isOpen) Text("${Format.r(t.r)} · ${t.result.label}", color = TextSecondary)
+
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            when (event) {
+                is DetailEvent.Deleted -> onBack()
+                is DetailEvent.Duplicated -> {
+                    Toast.makeText(context, "Trade duplicated", Toast.LENGTH_SHORT).show()
+                    onBack()
+                }
+                is DetailEvent.Error -> Toast.makeText(context, event.message, Toast.LENGTH_LONG).show()
             }
-            LedgerCard {
-                InfoRow("Entry", Format.price(t.entryPrice)); InfoRow("Exit", t.exitPrice?.let(Format::price) ?: "—")
-                InfoRow("Quantity", Format.quantity(t.quantity)); InfoRow("Stop", t.stopLoss?.let(Format::price) ?: "—")
-                InfoRow("Target", t.takeProfit?.let(Format::price) ?: "—"); InfoRow("Fees", Format.money(t.fees, state.currency))
-                InfoRow("Entered", TimeUtils.formatDateTime(t.entryTime)); InfoRow("Exited", t.exitTime?.let(TimeUtils::formatDateTime) ?: "—")
-            }
-            Text("The process", style = MaterialTheme.typography.titleLarge)
-            LedgerCard {
-                InfoRow("Strategy", t.strategy.ifBlank { "—" }); InfoRow("Setup", t.setup.ifBlank { "—" }); InfoRow("Session", t.session.label)
-                InfoRow("Emotion", t.emotion?.label ?: "—"); InfoRow("Followed plan", if (t.followedPlan) "Yes" else "No")
-                InfoRow("Execution", "${t.rating}/5"); InfoRow("Mistakes", t.mistakes.joinToString { it.short }.ifBlank { "—" })
-                InfoRow("Tags", t.tags.joinToString().ifBlank { "—" })
-                if (t.notes.isNotBlank()) { Spacer(Modifier.height(12.dp)); Text("NOTES", color = TextMuted); Text(t.notes) }
-            }
-            PrimaryButton("Edit trade", { onEdit(t.id) })
-            SecondaryButton("Duplicate as open", viewModel::duplicate)
-            DangerButton("Delete trade", { confirm = true })
         }
+    }
+
+    TradeDetailContent(
+        state = state,
+        onBack = onBack,
+        onEdit = onEdit,
+        onDelete = viewModel::delete,
+        onDuplicate = viewModel::duplicate,
+    )
+}
+
+/** Stateless detail body, split out so it can be rendered in @Preview without a ViewModel. */
+@Composable
+fun TradeDetailContent(
+    state: TradeDetailUiState,
+    onBack: () -> Unit = {},
+    onEdit: (String) -> Unit = {},
+    onDelete: () -> Unit = {},
+    onDuplicate: () -> Unit = {},
+) {
+    var confirm by remember { mutableStateOf(false) }
+
+    if (confirm) {
+        ConfirmDialog(
+            "Delete trade?",
+            "This cannot be undone.",
+            "Delete",
+            { confirm = false; onDelete() },
+            { confirm = false },
+            destructive = true,
+        )
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        LedgerTopBar("Trade details", onBack = onBack)
+
+        if (state.loading) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(180.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator(color = Signal, strokeWidth = 2.5.dp)
+            }
+        }
+
+        if (state.notFound) {
+            Text("Trade not found.", color = TextSecondary)
+        }
+
+        state.trade?.let { trade ->
+            TradeIdentity(trade)
+            TradeHero(trade, state.currency, state.hideAmounts)
+
+            LedgerCard(corner = 22.dp, contentPadding = PaddingValues(16.dp)) {
+                Eyebrow("The numbers")
+                Spacer(Modifier.height(6.dp))
+                InfoRow("Entry", Format.price(trade.entryPrice))
+                LedgerDivider()
+                InfoRow("Exit", trade.exitPrice?.let(Format::price) ?: "—")
+                LedgerDivider()
+                InfoRow("Quantity", Format.quantity(trade.quantity))
+                LedgerDivider()
+                InfoRow("Stop", trade.stopLoss?.let(Format::price) ?: "—")
+                LedgerDivider()
+                InfoRow("Target", trade.takeProfit?.let(Format::price) ?: "—")
+                LedgerDivider()
+                InfoRow("Fees", Format.money(trade.fees, state.currency))
+                LedgerDivider()
+                InfoRow("Entered", TimeUtils.formatDateTime(trade.entryTime))
+                LedgerDivider()
+                InfoRow("Exited", trade.exitTime?.let(TimeUtils::formatDateTime) ?: "—")
+            }
+
+            LedgerCard(corner = 22.dp, contentPadding = PaddingValues(16.dp)) {
+                Eyebrow("The process")
+                Spacer(Modifier.height(6.dp))
+                InfoRow("Strategy", trade.strategy.ifBlank { "—" })
+                LedgerDivider()
+                InfoRow("Setup", trade.setup.ifBlank { "—" })
+                LedgerDivider()
+                InfoRow("Session", trade.session.label)
+                LedgerDivider()
+                InfoRow("Emotion", trade.emotion?.let { "${it.emoji} ${it.label}" } ?: "—")
+                LedgerDivider()
+                InfoRow(
+                    "Followed plan",
+                    if (trade.followedPlan) "Yes" else "No",
+                    valueColor = if (trade.followedPlan) Profit else Loss,
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Execution", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                    Spacer(Modifier.weight(1f))
+                    (1..5).forEach { star ->
+                        Icon(
+                            if (star <= trade.rating) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                            contentDescription = null,
+                            tint = if (star <= trade.rating) Amber else TextMuted,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+                if (trade.mistakes.isNotEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+                    FlowPills(trade.mistakes.map { it.short }, Loss)
+                }
+                if (trade.tags.isNotEmpty()) {
+                    Spacer(Modifier.height(10.dp))
+                    FlowPills(trade.tags.map { "#$it" }, SignalSoft)
+                }
+            }
+
+            if (trade.notes.isNotBlank()) {
+                LedgerCard(corner = 22.dp, contentPadding = PaddingValues(16.dp)) {
+                    Eyebrow("Notes")
+                    Spacer(Modifier.height(8.dp))
+                    Text(trade.notes, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                }
+            }
+
+            PrimaryButton("Edit trade", { onEdit(trade.id) }, icon = Icons.Rounded.Edit)
+            SecondaryButton("Duplicate as open", onDuplicate, icon = Icons.Rounded.ContentCopy)
+            DangerButton("Delete trade", { confirm = true }, icon = Icons.Rounded.DeleteOutline)
+        }
+
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun TradeIdentity(trade: Trade) {
+    val tint = Color(trade.assetClass.tintHex)
+    val monogram = RoundedCornerShape(18.dp)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .clip(monogram)
+                .background(
+                    Brush.linearGradient(listOf(tint.copy(alpha = 0.28f), tint.copy(alpha = 0.08f))),
+                )
+                .border(1.dp, tint.copy(alpha = 0.35f), monogram),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                trade.displaySymbol.take(2).uppercase(),
+                style = MaterialTheme.typography.titleLarge,
+                color = tint,
+            )
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    trade.displaySymbol,
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Spacer(Modifier.width(8.dp))
+                SideBadge(trade.side)
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                listOf(trade.assetClass.label, trade.timeframe.ifBlank { null }, TimeUtils.formatDateTime(trade.entryTime))
+                    .filterNotNull()
+                    .joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = TextSecondary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TradeHero(trade: Trade, currency: String, hideAmounts: Boolean) {
+    val shape = RoundedCornerShape(26.dp)
+    val tint = if (trade.isOpen) Signal else pnlColor(trade.pnl)
+    val highlight = tint.copy(alpha = 0.28f)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    listOf(highlight, Color(0xFF141726), Color(0xFF0E1119)),
+                ),
+            )
+            .border(1.dp, Brush.linearGradient(listOf(tint.copy(alpha = 0.45f), GlassEdgeSoft)), shape)
+            .padding(18.dp),
+    ) {
+        Eyebrow(if (trade.isOpen) "Open position" else "Realized P&L", color = tint)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = when {
+                trade.isOpen -> "Open"
+                hideAmounts -> "••••••"
+                else -> Format.moneySigned(trade.pnl, currency)
+            },
+            style = MaterialTheme.typography.displaySmall,
+            color = if (trade.isOpen) White else tint,
+            maxLines = 1,
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (!trade.isOpen) {
+                Pill(
+                    text = Format.r(trade.r),
+                    color = tint.copy(alpha = 0.16f),
+                    textColor = tint,
+                )
+                Spacer(Modifier.width(8.dp))
+                Pill(
+                    text = trade.result.label,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    textColor = TextSecondary,
+                )
+            } else {
+                Pill(text = "No exit yet", color = Signal.copy(alpha = 0.16f), textColor = SignalSoft)
+            }
+            Spacer(Modifier.weight(1f))
+            Text(
+                Format.quantity(trade.quantity) + " @ " + Format.price(trade.entryPrice),
+                style = MaterialTheme.typography.labelMedium,
+                color = TextSecondary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun FlowPills(items: List<String>, tint: Color) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        items.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                row.forEach { text ->
+                    Pill(
+                        text = text,
+                        color = tint.copy(alpha = 0.14f),
+                        textColor = tint,
+                    )
+                }
+            }
+        }
     }
 }

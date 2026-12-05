@@ -3,11 +3,12 @@ package com.ledgerline.journal.data.repo
 import android.content.Context
 import com.google.android.gms.auth.GoogleAuthUtil
 import com.google.android.gms.auth.api.signin.GoogleSignIn
-import com.ledgerline.journal.data.model.Direction
+import com.ledgerline.journal.data.model.AssetClass
 import com.ledgerline.journal.data.model.Emotion
-import com.ledgerline.journal.data.model.ExecutionGrade
-import com.ledgerline.journal.data.model.Market
+import com.ledgerline.journal.data.model.Mistake
+import com.ledgerline.journal.data.model.Side
 import com.ledgerline.journal.data.model.Trade
+import com.ledgerline.journal.data.model.TradeSession
 import com.ledgerline.journal.data.model.UserProfile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -190,13 +191,14 @@ class GoogleDriveSyncRepository(
     private fun serializeBackup(profile: UserProfile, trades: List<Trade>): String {
         val profileJson = JSONObject()
             .put("currency", profile.currency)
-            .put("startingEquity", profile.startingEquity)
-            .put("dailyLossLimit", profile.dailyLossLimit)
-            .put("maxRiskPerTradePct", profile.maxRiskPerTradePct)
-            .put("timezone", profile.timezone)
+            .put("startingBalance", profile.startingBalance)
+            .put("riskPercent", profile.riskPercent)
+            .put("defaultSymbol", profile.defaultSymbol)
+            .put("defaultAssetClass", profile.defaultAssetClass.name)
             .put("strategies", JSONArray(profile.strategies))
-            .put("mistakes", JSONArray(profile.mistakes))
-            .put("updatedAtMillis", profile.updatedAtMillis)
+            .put("setups", JSONArray(profile.setups))
+            .put("hideAmounts", profile.hideAmounts)
+            .put("updatedAt", profile.updatedAt)
 
         val tradesArray = JSONArray()
         trades.forEach { t ->
@@ -204,23 +206,28 @@ class GoogleDriveSyncRepository(
                 JSONObject()
                     .put("id", t.id)
                     .put("symbol", t.symbol)
-                    .put("market", t.market.name)
-                    .put("direction", t.direction.name)
-                    .put("entryPrice", t.entryPrice)
-                    .put("exitPrice", t.exitPrice)
+                    .put("assetClass", t.assetClass.name)
+                    .put("side", t.side.name)
+                    .put("timeframe", t.timeframe)
                     .put("quantity", t.quantity)
+                    .put("entryPrice", t.entryPrice)
+                    .put("exitPrice", t.exitPrice ?: JSONObject.NULL)
+                    .put("stopLoss", t.stopLoss ?: JSONObject.NULL)
+                    .put("takeProfit", t.takeProfit ?: JSONObject.NULL)
                     .put("fees", t.fees)
-                    .put("riskAmount", t.riskAmount)
-                    .put("openedAtMillis", t.openedAtMillis)
-                    .put("closedAtMillis", t.closedAtMillis)
+                    .put("entryTime", t.entryTime)
+                    .put("exitTime", t.exitTime ?: JSONObject.NULL)
+                    .put("session", t.session.name)
                     .put("strategy", t.strategy)
-                    .put("session", t.session)
-                    .put("emotion", t.emotion.name)
-                    .put("execution", t.execution.name)
-                    .put("mistakes", JSONArray(t.mistakes))
+                    .put("setup", t.setup)
+                    .put("tags", JSONArray(t.tags))
+                    .put("emotion", t.emotion?.name ?: JSONObject.NULL)
+                    .put("mistakes", JSONArray(t.mistakes.map { it.name }))
+                    .put("followedPlan", t.followedPlan)
+                    .put("rating", t.rating)
                     .put("notes", t.notes)
-                    .put("createdAtMillis", t.createdAtMillis)
-                    .put("updatedAtMillis", t.updatedAtMillis)
+                    .put("createdAt", t.createdAt)
+                    .put("updatedAt", t.updatedAt)
             )
         }
 
@@ -236,16 +243,17 @@ class GoogleDriveSyncRepository(
         val root = JSONObject(jsonText)
         val pObj = root.getJSONObject("profile")
         val strategies = pObj.optJSONArray("strategies").toStringList()
-        val mistakes = pObj.optJSONArray("mistakes").toStringList()
+        val setups = pObj.optJSONArray("setups").toStringList()
         val profile = UserProfile(
             currency = pObj.optString("currency", "USD"),
-            startingEquity = pObj.optDouble("startingEquity", 10_000.0),
-            dailyLossLimit = pObj.optDouble("dailyLossLimit", 500.0),
-            maxRiskPerTradePct = pObj.optDouble("maxRiskPerTradePct", 1.0),
-            timezone = pObj.optString("timezone", "UTC"),
-            strategies = strategies.ifEmpty { UserProfile().strategies },
-            mistakes = mistakes.ifEmpty { UserProfile().mistakes },
-            updatedAtMillis = pObj.optLong("updatedAtMillis", System.currentTimeMillis()),
+            startingBalance = pObj.optDouble("startingBalance", 10_000.0),
+            riskPercent = pObj.optDouble("riskPercent", 1.0),
+            defaultSymbol = pObj.optString("defaultSymbol", ""),
+            defaultAssetClass = enumValueOrDefault(pObj.optString("defaultAssetClass"), AssetClass.CRYPTO),
+            strategies = strategies.ifEmpty { UserProfile.DEFAULT_STRATEGIES },
+            setups = setups.ifEmpty { UserProfile.DEFAULT_SETUPS },
+            hideAmounts = pObj.optBoolean("hideAmounts", false),
+            updatedAt = pObj.optLong("updatedAt", System.currentTimeMillis()),
         )
 
         val tradesArray = root.optJSONArray("trades") ?: JSONArray()
@@ -256,23 +264,30 @@ class GoogleDriveSyncRepository(
                     Trade(
                         id = obj.optString("id", ""),
                         symbol = obj.optString("symbol", ""),
-                        market = enumValueOrDefault(obj.optString("market"), Market.STOCKS),
-                        direction = enumValueOrDefault(obj.optString("direction"), Direction.LONG),
-                        entryPrice = obj.optDouble("entryPrice", 0.0),
-                        exitPrice = obj.optDouble("exitPrice", 0.0),
+                        assetClass = enumValueOrDefault(obj.optString("assetClass"), AssetClass.CRYPTO),
+                        side = enumValueOrDefault(obj.optString("side"), Side.LONG),
+                        timeframe = obj.optString("timeframe", ""),
                         quantity = obj.optDouble("quantity", 0.0),
+                        entryPrice = obj.optDouble("entryPrice", 0.0),
+                        exitPrice = obj.optDoubleOrNull("exitPrice"),
+                        stopLoss = obj.optDoubleOrNull("stopLoss"),
+                        takeProfit = obj.optDoubleOrNull("takeProfit"),
                         fees = obj.optDouble("fees", 0.0),
-                        riskAmount = obj.optDouble("riskAmount", 0.0),
-                        openedAtMillis = obj.optLong("openedAtMillis", 0L),
-                        closedAtMillis = obj.optLong("closedAtMillis", 0L),
+                        entryTime = obj.optLong("entryTime", 0L),
+                        exitTime = obj.optLongOrNull("exitTime"),
+                        session = enumValueOrDefault(obj.optString("session"), TradeSession.NEW_YORK),
                         strategy = obj.optString("strategy", ""),
-                        session = obj.optString("session", ""),
-                        emotion = enumValueOrDefault(obj.optString("emotion"), Emotion.CALM),
-                        execution = enumValueOrDefault(obj.optString("execution"), ExecutionGrade.B),
-                        mistakes = obj.optJSONArray("mistakes").toStringList(),
+                        setup = obj.optString("setup", ""),
+                        tags = obj.optJSONArray("tags").toStringList(),
+                        emotion = obj.optString("emotion").takeIf { it.isNotBlank() && it != "null" }
+                            ?.let { runCatching { Emotion.valueOf(it) }.getOrNull() },
+                        mistakes = obj.optJSONArray("mistakes").toStringList()
+                            .mapNotNull { runCatching { Mistake.valueOf(it) }.getOrNull() },
+                        followedPlan = obj.optBoolean("followedPlan", true),
+                        rating = obj.optInt("rating", 3),
                         notes = obj.optString("notes", ""),
-                        createdAtMillis = obj.optLong("createdAtMillis", 0L),
-                        updatedAtMillis = obj.optLong("updatedAtMillis", 0L),
+                        createdAt = obj.optLong("createdAt", 0L),
+                        updatedAt = obj.optLong("updatedAt", 0L),
                     )
                 )
             }
@@ -284,6 +299,12 @@ class GoogleDriveSyncRepository(
             exportedAtMillis = root.optLong("exportedAtMillis", System.currentTimeMillis()),
         )
     }
+
+    private fun JSONObject.optDoubleOrNull(key: String): Double? =
+        if (!has(key) || isNull(key)) null else optDouble(key)
+
+    private fun JSONObject.optLongOrNull(key: String): Long? =
+        if (!has(key) || isNull(key)) null else optLong(key)
 
     private fun JSONArray?.toStringList(): List<String> {
         if (this == null) return emptyList()
