@@ -5,6 +5,7 @@ import com.ledgerline.journal.data.demo.DemoTrades
 import com.ledgerline.journal.data.model.Trade
 import com.ledgerline.journal.data.model.UserProfile
 import com.ledgerline.journal.data.repo.AuthRepository
+import com.ledgerline.journal.data.repo.GoogleDriveSyncRepository
 import com.ledgerline.journal.data.repo.ProfileRepository
 import com.ledgerline.journal.data.repo.TradeRepository
 import com.ledgerline.journal.domain.displaySymbol
@@ -44,6 +45,7 @@ class SettingsViewModel(
     tradeRepository: TradeRepository,
     profileRepository: ProfileRepository,
     private val authRepository: AuthRepository?,
+    private val driveSyncRepository: GoogleDriveSyncRepository,
 ) : JournalViewModel(tradeRepository, profileRepository) {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -210,6 +212,46 @@ class SettingsViewModel(
             "\"" + v.replace("\"", "\"\"") + "\""
         } else {
             v
+        }
+    }
+
+    fun backupToGoogleDrive() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(busyLabel = "Backing up to Google Drive…") }
+            val currentProfile = _uiState.value.profile
+            val currentTrades = trades.value.orEmpty()
+            driveSyncRepository.backupToDrive(currentProfile, currentTrades).fold(
+                onSuccess = { msg ->
+                    _uiState.update { it.copy(busyLabel = null) }
+                    _events.send(SettingsEvent.Message(msg))
+                },
+                onFailure = { e ->
+                    _uiState.update { it.copy(busyLabel = null) }
+                    _events.send(SettingsEvent.Message(e.message ?: "Google Drive backup failed"))
+                },
+            )
+        }
+    }
+
+    fun restoreFromGoogleDrive() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(busyLabel = "Restoring from Google Drive…") }
+            driveSyncRepository.restoreFromDrive().fold(
+                onSuccess = { backup ->
+                    profileRepository.save(backup.profile)
+                    backup.trades.forEach { trade ->
+                        tradeRepository.upsert(trade)
+                    }
+                    _uiState.update { it.copy(busyLabel = null) }
+                    _events.send(
+                        SettingsEvent.Message("Restored ${backup.trades.size} trades from Google Drive")
+                    )
+                },
+                onFailure = { e ->
+                    _uiState.update { it.copy(busyLabel = null) }
+                    _events.send(SettingsEvent.Message(e.message ?: "Google Drive restore failed"))
+                },
+            )
         }
     }
 }
