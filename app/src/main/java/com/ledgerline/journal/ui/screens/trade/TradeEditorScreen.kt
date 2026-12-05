@@ -58,6 +58,26 @@ fun TradeEditorScreen(viewModel: TradeEditorViewModel, onBack: () -> Unit, onSav
         Text("Tags", style = MaterialTheme.typography.titleSmall)
         TagEditor(f.tags, viewModel::addTag, viewModel::removeTag)
         LedgerTextField(f.notes, { v -> viewModel.update { it.copy(notes = v) } }, "Notes", singleLine = false, minLines = 4, placeholder = "What did you learn?")
+        val screenshotPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.GetContent()
+        ) { uri ->
+            uri?.let { viewModel.update { form -> form.copy(screenshotUri = it.toString()) } }
+        }
+        SecondaryButton(
+            text = if (f.screenshotUri.isNullOrBlank()) "Add screenshot" else "Change screenshot",
+            onClick = { screenshotPicker.launch("image/*") },
+        )
+        if (!f.screenshotUri.isNullOrBlank()) {
+            Text(
+                text = "Screenshot attached",
+                style = MaterialTheme.typography.bodySmall,
+                color = com.ledgerline.journal.ui.theme.Profit,
+            )
+            SecondaryButton(
+                text = "Remove screenshot",
+                onClick = { viewModel.update { form -> form.copy(screenshotUri = null) } },
+            )
+        }
         state.errors["save"]?.let { Text(it, color = Loss) }
         PrimaryButton("Save trade", viewModel::save, loading = state.saving)
         Spacer(Modifier.height(24.dp))

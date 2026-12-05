@@ -56,10 +56,7 @@ import com.ledgerline.journal.ui.screens.trades.TradesViewModel
 @Composable
 fun AppRoot(container: AppContainer) {
     if (!container.isReady) {
-        FirebaseSetupScreen(
-            firebaseConfigured = container.firebaseConfigured,
-            webClientIdPresent = !container.webClientId.isNullOrBlank(),
-        )
+        MainApp(container = container, guest = true)
         return
     }
 

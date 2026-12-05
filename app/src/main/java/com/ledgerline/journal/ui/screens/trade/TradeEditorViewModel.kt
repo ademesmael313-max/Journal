@@ -55,6 +55,7 @@ data class TradeForm(
     val followedPlan: Boolean = true,
     val rating: Int = 3,
     val notes: String = "",
+    val screenshotUri: String? = null,
     val isClosed: Boolean = false,
 ) {
     val qty: Double? get() = quantity.toDoubleOrNull()
@@ -268,6 +269,7 @@ class TradeEditorViewModel(
             followedPlan = form.followedPlan,
             rating = form.rating.coerceIn(1, 5),
             notes = form.notes.trim(),
+            screenshotUri = form.screenshotUri,
             createdAt = _uiState.value.existing?.createdAt ?: now,
             updatedAt = now,
         )
@@ -309,6 +311,7 @@ class TradeEditorViewModel(
         followedPlan = t.followedPlan,
         rating = t.rating,
         notes = t.notes,
+        screenshotUri = t.screenshotUri,
         isClosed = t.isClosed,
     )
 
