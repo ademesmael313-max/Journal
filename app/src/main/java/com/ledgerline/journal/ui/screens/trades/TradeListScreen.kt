@@ -21,6 +21,13 @@ fun TradeListScreen(viewModel: TradesViewModel, onOpenTrade: (String) -> Unit, o
         item { Eyebrow("YOUR RECORD", color = Signal); Text("The journal", style = MaterialTheme.typography.headlineMedium); Text("${state.shown} of ${state.total} trades", color = TextSecondary) }
         item { LedgerTextField(state.filters.query, viewModel::setQuery, "Search trades", placeholder = "Symbol, strategy, notes…") }
         item { Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { ResultFilter.entries.forEach { filter -> LedgerFilterChip(state.filters.result == filter, filter.label, { viewModel.setResult(filter) }) } } }
+        item {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SortOrder.entries.forEach { sort ->
+                    LedgerFilterChip(state.filters.sort == sort, sort.label, { viewModel.setSort(sort) })
+                }
+            }
+        }
         if (state.loading) item { CircularProgressIndicator() }
         if (!state.loading && state.shown == 0) item { LedgerCard { Text("Nothing here yet.", style = MaterialTheme.typography.titleMedium); Text("Add a trade or adjust your filters.", color = TextSecondary); TextButton(onClick = onNewTrade) { Text("New trade →") } } }
         state.groups.forEach { group ->
