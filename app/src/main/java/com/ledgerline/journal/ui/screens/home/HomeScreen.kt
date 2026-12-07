@@ -42,7 +42,20 @@ fun HomeScreen(viewModel: HomeViewModel, onOpenTrade: (String) -> Unit, onNewTra
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             LedgerCard(modifier = Modifier.weight(1f)) { Eyebrow("WIN RATE"); Text(Format.percent(stats.winRate * 100.0), style = MaterialTheme.typography.headlineSmall); Text("${stats.wins} wins", color = TextMuted) }
-            LedgerCard(modifier = Modifier.weight(1f)) { Eyebrow("PROFIT FACTOR"); Text(stats.profitFactor?.let { String.format(java.util.Locale.getDefault(), "%.2f", it) } ?: "—", style = MaterialTheme.typography.headlineSmall); Text("gross win / loss", color = TextMuted) }
+            LedgerCard(modifier = Modifier.weight(1f)) { Eyebrow("PROFIT FACTOR"); Text(Format.ratio(stats.profitFactor), style = MaterialTheme.typography.headlineSmall); Text("gross win / loss", color = TextMuted) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val winningDays = stats.daily.count { it.pnl > 0.0 }
+            LedgerCard(modifier = Modifier.weight(1f)) {
+                Eyebrow("WINNING DAYS")
+                Text(Format.percentOf(winningDays, stats.daily.size), style = MaterialTheme.typography.headlineSmall)
+                Text("$winningDays of ${stats.daily.size} active days", color = TextMuted)
+            }
+            LedgerCard(modifier = Modifier.weight(1f)) {
+                Eyebrow("AVG WIN / LOSS")
+                Text(if (state.hideAmounts) "•••• / ••••" else "${Format.money(stats.avgWin, state.currency, 0)} / ${Format.money(kotlin.math.abs(stats.avgLoss), state.currency, 0)}", style = MaterialTheme.typography.titleMedium)
+                Text("per closed trade", color = TextMuted)
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             LedgerCard(modifier = Modifier.weight(1f)) { Eyebrow("AVG R"); Text(Format.r(stats.avgR), style = MaterialTheme.typography.headlineSmall); Text("risk multiple", color = TextMuted) }

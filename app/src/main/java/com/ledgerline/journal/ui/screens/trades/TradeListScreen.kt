@@ -13,10 +13,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ledgerline.journal.ui.components.*
 import com.ledgerline.journal.ui.screens.home.TradeRow
 import com.ledgerline.journal.ui.theme.*
+import com.ledgerline.journal.domain.displaySymbol
+import com.ledgerline.journal.domain.pnl
+import com.ledgerline.journal.util.Format
+import com.ledgerline.journal.util.TimeUtils
 
 @Composable
 fun TradeListScreen(viewModel: TradesViewModel, onOpenTrade: (String) -> Unit, onNewTrade: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var cardView by remember { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 100.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Eyebrow("YOUR RECORD", color = Signal); Text("The journal", style = MaterialTheme.typography.headlineMedium); Text("${state.shown} of ${state.total} trades", color = TextSecondary) }
         item { LedgerTextField(state.filters.query, viewModel::setQuery, "Search trades", placeholder = "Symbol, strategy, notes…") }
@@ -28,11 +33,35 @@ fun TradeListScreen(viewModel: TradesViewModel, onOpenTrade: (String) -> Unit, o
                 }
             }
         }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LedgerFilterChip(!cardView, "List view", { cardView = false })
+                LedgerFilterChip(cardView, "Card view", { cardView = true })
+                TextButton(onClick = onNewTrade) { Text("+ Add trade") }
+            }
+        }
         if (state.loading) item { CircularProgressIndicator() }
         if (!state.loading && state.shown == 0) item { LedgerCard { Text("Nothing here yet.", style = MaterialTheme.typography.titleMedium); Text("Add a trade or adjust your filters.", color = TextSecondary); TextButton(onClick = onNewTrade) { Text("New trade →") } } }
         state.groups.forEach { group ->
             item { Eyebrow(group.header) }
-            items(group.trades, key = { it.id }) { trade -> TradeRow(trade, state.currency, state.hideAmounts) { onOpenTrade(trade.id) } }
+            items(group.trades, key = { it.id }) { trade ->
+                if (cardView) {
+                    TradeRow(trade, state.currency, state.hideAmounts) { onOpenTrade(trade.id) }
+                } else {
+                    LedgerCard(modifier = Modifier.fillMaxWidth()) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(Modifier.weight(1f)) {
+                                Text(trade.displaySymbol, style = MaterialTheme.typography.titleMedium)
+                                Text("${trade.side.label} · ${TimeUtils.formatDateTime(trade.entryTime)}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                                Text("Entry ${Format.price(trade.entryPrice)} · Exit ${trade.exitPrice?.let { Format.price(it) } ?: "—"}", color = TextMuted, style = MaterialTheme.typography.bodySmall)
+                            }
+                            TextButton(onClick = { onOpenTrade(trade.id) }) {
+                                Text(if (trade.isOpen) "Open" else if (state.hideAmounts) "••••" else Format.moneySigned(trade.pnl, state.currency))
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
