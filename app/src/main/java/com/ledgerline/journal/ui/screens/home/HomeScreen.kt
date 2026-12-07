@@ -1,6 +1,7 @@
 package com.ledgerline.journal.ui.screens.home
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -23,19 +24,29 @@ fun HomeScreen(viewModel: HomeViewModel, onOpenTrade: (String) -> Unit, onNewTra
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Spacer(Modifier.height(10.dp))
         Eyebrow("LEDGERLINE / DASHBOARD", color = Signal)
-        Text("Trade with intention.", style = MaterialTheme.typography.headlineMedium)
-        Text("Your process, in perspective.", color = TextSecondary)
+        Text("Dashboard", style = MaterialTheme.typography.headlineMedium)
+        Text("Review your performance and trading process.", color = TextSecondary)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DashboardPeriod.entries.forEach { period ->
+                LedgerFilterChip(state.period == period, period.label, { viewModel.setPeriod(period) })
+            }
+        }
+        Text("Closed trades by exit date · open trades by entry date", style = MaterialTheme.typography.bodySmall, color = TextMuted)
         LedgerCard {
             Eyebrow("NET PERFORMANCE")
             Spacer(Modifier.height(8.dp))
             Text(if (state.hideAmounts) "••••••" else Format.moneySigned(stats.netPnl, state.currency), style = MaterialTheme.typography.headlineLarge, color = pnlColor(stats.netPnl))
-            Text("${stats.closedTrades} closed trades · ${Format.percent(stats.returnPercent)} return", color = TextSecondary)
+            Text("${stats.closedTrades} closed trades · ${stats.openTrades} open", color = TextSecondary)
             Spacer(Modifier.height(12.dp))
             EquityCurve(stats.equityCurve, Modifier.fillMaxWidth().height(120.dp))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             LedgerCard(modifier = Modifier.weight(1f)) { Eyebrow("WIN RATE"); Text(Format.percent(stats.winRate * 100.0), style = MaterialTheme.typography.headlineSmall); Text("${stats.wins} wins", color = TextMuted) }
+            LedgerCard(modifier = Modifier.weight(1f)) { Eyebrow("PROFIT FACTOR"); Text(stats.profitFactor?.let { String.format(java.util.Locale.getDefault(), "%.2f", it) } ?: "—", style = MaterialTheme.typography.headlineSmall); Text("gross win / loss", color = TextMuted) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             LedgerCard(modifier = Modifier.weight(1f)) { Eyebrow("AVG R"); Text(Format.r(stats.avgR), style = MaterialTheme.typography.headlineSmall); Text("risk multiple", color = TextMuted) }
+            LedgerCard(modifier = Modifier.weight(1f)) { Eyebrow("PLAN FOLLOWED"); Text(Format.percent(stats.disciplineRate * 100.0), style = MaterialTheme.typography.headlineSmall); Text("trade discipline", color = TextMuted) }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Recent trades", style = MaterialTheme.typography.titleLarge)
