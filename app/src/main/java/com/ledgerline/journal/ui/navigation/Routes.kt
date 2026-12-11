@@ -10,6 +10,7 @@ object Routes {
     const val ANALYTICS = "analytics"
     const val SETTINGS = "settings"
 
+    const val SESSIONS = "sessions"
     const val NEW_TRADE = "new"
     const val TRADE_DETAIL = "trade/{tradeId}"
     const val TRADE_EDIT = "trade/{tradeId}/edit"
