@@ -37,6 +37,9 @@ private fun Map<String, Any?>.longOrNull(key: String): Long? = when (val v = thi
 private fun Map<String, Any?>.bool(key: String, default: Boolean = false): Boolean =
     (this[key] as? Boolean) ?: default
 
+private fun Map<String, Any?>.stringMap(key: String): Map<String, String> =
+    (this[key] as? Map<*, *>)?.entries?.mapNotNull { (k, v) -> if (k is String && v is String) k to v else null }?.toMap() ?: emptyMap()
+
 private fun Map<String, Any?>.strList(key: String): List<String> =
     (this[key] as? List<*>)?.mapNotNull { it as? String } ?: emptyList()
 
@@ -138,6 +141,8 @@ fun UserProfile.toDocument(): Map<String, Any> = buildMap {
     put("defaultAssetClass", defaultAssetClass.name)
     put("strategies", strategies)
     put("playbook", playbook)
+    put("dailyWentWell", dailyWentWell)
+    put("dailyImprove", dailyImprove)
     put("setups", setups)
     put("hideAmounts", hideAmounts)
     put("createdAt", createdAt)
@@ -156,7 +161,9 @@ fun profileFromDocument(data: Map<String, Any?>): UserProfile = UserProfile(
     defaultSymbol = data.str("defaultSymbol"),
     defaultAssetClass = data.enumOrDefault("defaultAssetClass", AssetClass.CRYPTO),
     strategies = data.strList("strategies").ifEmpty { UserProfile.DEFAULT_STRATEGIES },
-    playbook = (data["playbook"] as? Map<*, *>)?.entries?.mapNotNull { (k, v) -> if (k is String && v is String) k to v else null }?.toMap() ?: emptyMap(),
+    playbook = data.stringMap("playbook"),
+    dailyWentWell = data.stringMap("dailyWentWell"),
+    dailyImprove = data.stringMap("dailyImprove"),
     setups = data.strList("setups").ifEmpty { UserProfile.DEFAULT_SETUPS },
     hideAmounts = data.bool("hideAmounts", false),
     createdAt = data.long("createdAt"),
