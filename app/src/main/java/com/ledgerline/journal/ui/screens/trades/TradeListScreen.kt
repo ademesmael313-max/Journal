@@ -10,7 +10,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
@@ -20,7 +21,6 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -43,12 +44,14 @@ import com.ledgerline.journal.ui.components.LedgerFilterChip
 import com.ledgerline.journal.ui.components.LedgerTextField
 import com.ledgerline.journal.ui.components.Pill
 import com.ledgerline.journal.ui.components.ScreenHeader
+import com.ledgerline.journal.ui.components.SkeletonTradeList
 import com.ledgerline.journal.ui.components.TradeCard
 import com.ledgerline.journal.ui.theme.Signal
 import com.ledgerline.journal.ui.theme.SignalSoft
 import com.ledgerline.journal.ui.theme.TextMuted
 import com.ledgerline.journal.ui.theme.TextSecondary
 import com.ledgerline.journal.ui.theme.pnlColor
+import com.ledgerline.journal.ui.theme.staggerIn
 import com.ledgerline.journal.util.Format
 
 @Composable
@@ -84,13 +87,27 @@ fun TradeListContent(
     onToggleStrategy: (String) -> Unit = {},
     onClearFilters: () -> Unit = {},
 ) {
+    val listState = rememberLazyListState()
+    val collapse = when {
+        listState.firstVisibleItemIndex > 0 -> 1f
+        else -> (listState.firstVisibleItemScrollOffset / 240f).coerceIn(0f, 1f)
+    }
+
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 110.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
             ScreenHeader(
+                modifier = Modifier
+                    .graphicsLayer {
+                        alpha = 1f - 0.45f * collapse
+                        scaleX = 1f - 0.03f * collapse
+                        scaleY = 1f - 0.03f * collapse
+                        translationY = -6.dp.toPx() * collapse
+                    },
                 eyebrow = "Your record",
                 title = "The journal",
                 subtitle = "${state.shown} of ${state.total} trades",
@@ -177,14 +194,7 @@ fun TradeListContent(
 
         if (state.loading) {
             item {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(160.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator(color = Signal, strokeWidth = 2.5.dp)
-                }
+                SkeletonTradeList(count = 4)
             }
         }
 
@@ -211,11 +221,14 @@ fun TradeListContent(
                     trailing = "${group.trades.size}",
                 )
             }
-            items(group.trades, key = { it.id }) { trade ->
+            itemsIndexed(group.trades, key = { _, trade -> trade.id }) { index, trade ->
                 TradeCard(
                     trade = trade,
                     currency = state.currency,
                     hideAmounts = state.hideAmounts,
+                    modifier = Modifier
+                        .staggerIn(index)
+                        .animateItem(),
                     onClick = { onOpenTrade(trade.id) },
                 )
             }

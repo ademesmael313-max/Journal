@@ -1,6 +1,5 @@
 package com.ledgerline.journal.ui.screens.trade
 
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -24,7 +23,6 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -39,7 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,6 +45,7 @@ import com.ledgerline.journal.domain.displaySymbol
 import com.ledgerline.journal.domain.pnl
 import com.ledgerline.journal.domain.r
 import com.ledgerline.journal.domain.result
+import com.ledgerline.journal.ui.components.AnimatedCheckmark
 import com.ledgerline.journal.ui.components.ConfirmDialog
 import com.ledgerline.journal.ui.components.DangerButton
 import com.ledgerline.journal.ui.components.Eyebrow
@@ -55,9 +53,11 @@ import com.ledgerline.journal.ui.components.InfoRow
 import com.ledgerline.journal.ui.components.LedgerCard
 import com.ledgerline.journal.ui.components.LedgerDivider
 import com.ledgerline.journal.ui.components.LedgerTopBar
+import com.ledgerline.journal.ui.components.LocalToast
 import com.ledgerline.journal.ui.components.Pill
 import com.ledgerline.journal.ui.components.PrimaryButton
 import com.ledgerline.journal.ui.components.SecondaryButton
+import com.ledgerline.journal.ui.components.ShimmerBlock
 import com.ledgerline.journal.ui.components.SideBadge
 import com.ledgerline.journal.ui.theme.Amber
 import com.ledgerline.journal.ui.theme.GlassEdgeSoft
@@ -69,23 +69,24 @@ import com.ledgerline.journal.ui.theme.TextMuted
 import com.ledgerline.journal.ui.theme.TextSecondary
 import com.ledgerline.journal.ui.theme.White
 import com.ledgerline.journal.ui.theme.pnlColor
+import com.ledgerline.journal.ui.theme.staggerIn
 import com.ledgerline.journal.util.Format
 import com.ledgerline.journal.util.TimeUtils
 
 @Composable
 fun TradeDetailScreen(viewModel: TradeDetailViewModel, onBack: () -> Unit, onEdit: (String) -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val context = LocalContext.current
+    val toast = LocalToast.current
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
                 is DetailEvent.Deleted -> onBack()
                 is DetailEvent.Duplicated -> {
-                    Toast.makeText(context, "Trade duplicated", Toast.LENGTH_SHORT).show()
+                    toast?.show("Trade duplicated")
                     onBack()
                 }
-                is DetailEvent.Error -> Toast.makeText(context, event.message, Toast.LENGTH_LONG).show()
+                is DetailEvent.Error -> toast?.show(event.message)
             }
         }
     }
@@ -131,13 +132,17 @@ fun TradeDetailContent(
         LedgerTopBar("Trade details", onBack = onBack)
 
         if (state.loading) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(180.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator(color = Signal, strokeWidth = 2.5.dp)
+            Column(Modifier.staggerIn(0), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ShimmerBlock(Modifier.size(56.dp), corner = 18.dp)
+                    Spacer(Modifier.width(14.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        ShimmerBlock(Modifier.width(150.dp).height(22.dp))
+                        ShimmerBlock(Modifier.width(210.dp).height(10.dp))
+                    }
+                }
+                ShimmerBlock(Modifier.fillMaxWidth().height(150.dp), corner = 26.dp)
+                ShimmerBlock(Modifier.fillMaxWidth().height(180.dp), corner = 22.dp)
             }
         }
 
@@ -146,10 +151,14 @@ fun TradeDetailContent(
         }
 
         state.trade?.let { trade ->
-            TradeIdentity(trade)
-            TradeHero(trade, state.currency, state.hideAmounts)
+            TradeIdentity(trade, modifier = Modifier.staggerIn(0))
+            TradeHero(trade, state.currency, state.hideAmounts, modifier = Modifier.staggerIn(1))
 
-            LedgerCard(corner = 22.dp, contentPadding = PaddingValues(16.dp)) {
+            LedgerCard(
+                modifier = Modifier.staggerIn(2),
+                corner = 22.dp,
+                contentPadding = PaddingValues(16.dp),
+            ) {
                 Eyebrow("The numbers")
                 Spacer(Modifier.height(6.dp))
                 InfoRow("Entry", Format.price(trade.entryPrice))
@@ -169,7 +178,11 @@ fun TradeDetailContent(
                 InfoRow("Exited", trade.exitTime?.let(TimeUtils::formatDateTime) ?: "—")
             }
 
-            LedgerCard(corner = 22.dp, contentPadding = PaddingValues(16.dp)) {
+            LedgerCard(
+                modifier = Modifier.staggerIn(3),
+                corner = 22.dp,
+                contentPadding = PaddingValues(16.dp),
+            ) {
                 Eyebrow("The process")
                 Spacer(Modifier.height(6.dp))
                 InfoRow("Strategy", trade.strategy.ifBlank { "—" })
@@ -180,11 +193,26 @@ fun TradeDetailContent(
                 LedgerDivider()
                 InfoRow("Emotion", trade.emotion?.let { "${it.emoji} ${it.label}" } ?: "—")
                 LedgerDivider()
-                InfoRow(
-                    "Followed plan",
-                    if (trade.followedPlan) "Yes" else "No",
-                    valueColor = if (trade.followedPlan) Profit else Loss,
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        "Followed plan",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextSecondary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (trade.followedPlan) {
+                        AnimatedCheckmark(size = 18.dp)
+                        Text("Yes", style = MaterialTheme.typography.bodyMedium, color = Profit)
+                    } else {
+                        Text("No", style = MaterialTheme.typography.bodyMedium, color = Loss)
+                    }
+                }
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Execution", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
@@ -209,16 +237,35 @@ fun TradeDetailContent(
             }
 
             if (trade.notes.isNotBlank()) {
-                LedgerCard(corner = 22.dp, contentPadding = PaddingValues(16.dp)) {
+                LedgerCard(
+                    modifier = Modifier.staggerIn(4),
+                    corner = 22.dp,
+                    contentPadding = PaddingValues(16.dp),
+                ) {
                     Eyebrow("Notes")
                     Spacer(Modifier.height(8.dp))
                     Text(trade.notes, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
                 }
             }
 
-            PrimaryButton("Edit trade", { onEdit(trade.id) }, icon = Icons.Rounded.Edit)
-            SecondaryButton("Duplicate as open", onDuplicate, icon = Icons.Rounded.ContentCopy)
-            DangerButton("Delete trade", { confirm = true }, icon = Icons.Rounded.DeleteOutline)
+            PrimaryButton(
+                "Edit trade",
+                { onEdit(trade.id) },
+                modifier = Modifier.staggerIn(5),
+                icon = Icons.Rounded.Edit,
+            )
+            SecondaryButton(
+                "Duplicate as open",
+                onDuplicate,
+                modifier = Modifier.staggerIn(6),
+                icon = Icons.Rounded.ContentCopy,
+            )
+            DangerButton(
+                "Delete trade",
+                { confirm = true },
+                modifier = Modifier.staggerIn(7),
+                icon = Icons.Rounded.DeleteOutline,
+            )
         }
 
         Spacer(Modifier.height(24.dp))
@@ -226,10 +273,10 @@ fun TradeDetailContent(
 }
 
 @Composable
-private fun TradeIdentity(trade: Trade) {
+private fun TradeIdentity(trade: Trade, modifier: Modifier = Modifier) {
     val tint = Color(trade.assetClass.tintHex)
     val monogram = RoundedCornerShape(18.dp)
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         Box(
             modifier = Modifier
                 .size(56.dp)
@@ -273,13 +320,18 @@ private fun TradeIdentity(trade: Trade) {
 }
 
 @Composable
-private fun TradeHero(trade: Trade, currency: String, hideAmounts: Boolean) {
+private fun TradeHero(
+    trade: Trade,
+    currency: String,
+    hideAmounts: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val shape = RoundedCornerShape(26.dp)
     val tint = if (trade.isOpen) Signal else pnlColor(trade.pnl)
     val highlight = tint.copy(alpha = 0.28f)
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(shape)
             .background(

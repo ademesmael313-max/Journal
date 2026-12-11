@@ -3,16 +3,21 @@ package com.ledgerline.journal.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,25 +35,33 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.ledgerline.journal.ui.navigation.Routes
 import com.ledgerline.journal.ui.theme.GlassEdge
 import com.ledgerline.journal.ui.theme.GlassEdgeSoft
+import com.ledgerline.journal.ui.theme.LocalMotionEnabled
+import com.ledgerline.journal.ui.theme.Motion
 import com.ledgerline.journal.ui.theme.Signal
 import com.ledgerline.journal.ui.theme.SignalSweep
 import com.ledgerline.journal.ui.theme.TextMuted
 import com.ledgerline.journal.ui.theme.TextSecondary
 import com.ledgerline.journal.ui.theme.White
+import com.ledgerline.journal.ui.theme.pressFeedback
+import kotlin.math.roundToInt
 
 private data class BottomItem(
     val route: String,
@@ -74,7 +87,20 @@ fun LedgerBottomBar(
     modifier: Modifier = Modifier,
 ) {
     val barShape = RoundedCornerShape(28.dp)
-    Row(
+    val motion = LocalMotionEnabled.current
+    val density = LocalDensity.current
+    val index = bottomItems.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
+    var rowWidth by remember { mutableIntStateOf(0) }
+    var rowHeight by remember { mutableIntStateOf(0) }
+    val itemWidth = if (bottomItems.isEmpty()) 0f else rowWidth.toFloat() / bottomItems.size
+    val targetX = itemWidth * index
+    val indicatorX by animateFloatAsState(
+        targetValue = targetX,
+        animationSpec = if (motion) Motion.Press else tween(0),
+        label = "navIndicator",
+    )
+
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -86,47 +112,71 @@ fun LedgerBottomBar(
                 barShape,
             )
             .padding(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        bottomItems.forEach { item ->
-            val selected = currentRoute == item.route
-            val tint by animateColorAsState(
-                targetValue = if (selected) White else TextMuted,
-                animationSpec = tween(220),
-                label = "navTint",
-            )
-            val lift by animateFloatAsState(
-                targetValue = if (selected) 1f else 0f,
-                animationSpec = tween(260),
-                label = "navLift",
-            )
-            Column(
+        if (itemWidth > 0f && rowHeight > 0) {
+            Box(
                 modifier = Modifier
-                    .weight(1f)
+                    .offset { IntOffset(indicatorX.roundToInt(), 0) }
+                    .width(with(density) { itemWidth.toDp() })
+                    .height(with(density) { rowHeight.toDp() })
                     .clip(RoundedCornerShape(22.dp))
-                    .background(if (selected) SignalSweep else SolidColor(Color.Transparent))
-                    .clickable { onSelect(item.route) }
-                    .padding(vertical = 9.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Icon(
-                    item.icon,
-                    contentDescription = item.label,
-                    tint = tint,
+                    .background(SignalSweep),
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .onSizeChanged {
+                    rowWidth = it.width
+                    rowHeight = it.height
+                },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            bottomItems.forEach { item ->
+                val selected = currentRoute == item.route
+                val interaction = remember { MutableInteractionSource() }
+                val tint by animateColorAsState(
+                    targetValue = if (selected) White else TextMuted,
+                    animationSpec = tween(220),
+                    label = "navTint",
+                )
+                val lift by animateFloatAsState(
+                    targetValue = if (selected) 1f else 0f,
+                    animationSpec = tween(260),
+                    label = "navLift",
+                )
+                Column(
                     modifier = Modifier
-                        .size(20.dp)
-                        .graphicsLayer {
-                            scaleX = 1f + 0.08f * lift
-                            scaleY = 1f + 0.08f * lift
-                        },
-                )
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    item.label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = tint,
-                    maxLines = 1,
-                )
+                        .weight(1f)
+                        .clip(RoundedCornerShape(22.dp))
+                        .hoverable(interaction)
+                        .pressFeedback(interaction, pressScale = 0.92f, hoverScale = 1.02f)
+                        .clickable(
+                            interactionSource = interaction,
+                            indication = LocalIndication.current,
+                        ) { onSelect(item.route) }
+                        .padding(vertical = 9.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Icon(
+                        item.icon,
+                        contentDescription = item.label,
+                        tint = tint,
+                        modifier = Modifier
+                            .size(20.dp)
+                            .graphicsLayer {
+                                scaleX = 1f + 0.08f * lift
+                                scaleY = 1f + 0.08f * lift
+                            },
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        item.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = tint,
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }
@@ -136,13 +186,20 @@ fun LedgerBottomBar(
 @Composable
 fun NewTradeFab(onClick: () -> Unit, modifier: Modifier = Modifier, label: String = "New trade") {
     val shape = RoundedCornerShape(20.dp)
+    val interaction = remember { MutableInteractionSource() }
     Row(
         modifier = modifier
             .shadow(16.dp, shape, ambientColor = Signal, spotColor = Signal)
             .clip(shape)
             .background(SignalSweep)
             .border(1.dp, White.copy(alpha = 0.18f), shape)
-            .clickable(onClick = onClick)
+            .hoverable(interaction)
+            .pressFeedback(interaction, pressScale = 0.94f, hoverScale = 1.03f)
+            .clickable(
+                interactionSource = interaction,
+                indication = LocalIndication.current,
+                onClick = onClick,
+            )
             .padding(horizontal = 20.dp, vertical = 15.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -168,12 +225,16 @@ fun LedgerTopBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
+            val backInteraction = remember { MutableInteractionSource() }
             IconButton(
                 onClick = onBack,
+                interactionSource = backInteraction,
                 modifier = Modifier
                     .size(40.dp)
                     .clip(RoundedCornerShape(13.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .hoverable(backInteraction)
+                    .pressFeedback(backInteraction, pressScale = 0.9f),
             ) {
                 Icon(
                     Icons.AutoMirrored.Rounded.ArrowBack,

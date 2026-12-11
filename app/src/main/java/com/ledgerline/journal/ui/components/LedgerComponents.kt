@@ -1,9 +1,15 @@
 package com.ledgerline.journal.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,12 +33,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -47,13 +56,17 @@ import com.ledgerline.journal.domain.pnl
 import com.ledgerline.journal.domain.r
 import com.ledgerline.journal.ui.theme.GlassEdge
 import com.ledgerline.journal.ui.theme.GlassEdgeSoft
+import com.ledgerline.journal.ui.theme.LocalMotionEnabled
 import com.ledgerline.journal.ui.theme.Loss
 import com.ledgerline.journal.ui.theme.Profit
+import com.ledgerline.journal.ui.theme.Motion
 import com.ledgerline.journal.ui.theme.Signal
 import com.ledgerline.journal.ui.theme.TextMuted
 import com.ledgerline.journal.ui.theme.TextSecondary
 import com.ledgerline.journal.ui.theme.White
 import com.ledgerline.journal.ui.theme.pnlColor
+import com.ledgerline.journal.ui.theme.pressFeedback
+import com.ledgerline.journal.ui.theme.staggerIn
 import com.ledgerline.journal.util.Format
 
 /* --------------------------------- surfaces -------------------------------- */
@@ -72,7 +85,7 @@ fun LedgerCard(
     fill: Brush? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(corner)
+    val cardShape = RoundedCornerShape(corner)
     val colors = MaterialTheme.colorScheme
     val background = fill ?: Brush.verticalGradient(
         colors = listOf(colors.surfaceContainerHigh, colors.surface),
@@ -82,14 +95,43 @@ fun LedgerCard(
     val edge = Brush.linearGradient(
         colors = listOf(GlassEdge, colors.outline.copy(alpha = 0.55f), GlassEdgeSoft),
     )
-    val click = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
+    val interaction = remember { MutableInteractionSource() }
+    val motion = LocalMotionEnabled.current
+    val hovered by interaction.collectIsHoveredAsState()
+    val lift by animateFloatAsState(
+        targetValue = if (hovered && motion) -4f else 0f,
+        animationSpec = tween(200, easing = Motion.Standard),
+        label = "cardLift",
+    )
+    val elevation by animateFloatAsState(
+        targetValue = if (hovered && motion) 18f else 0f,
+        animationSpec = tween(200, easing = Motion.Standard),
+        label = "cardElevation",
+    )
+    val surface = Modifier
+        .graphicsLayer {
+            translationY = lift.dp.toPx()
+            shadowElevation = elevation.dp.toPx()
+            shape = cardShape
+        }
+        .clip(cardShape)
+        .background(background, cardShape)
+        .border(1.dp, edge, cardShape)
+        .then(
+            if (onClick != null) {
+                Modifier
+                    .hoverable(interaction)
+                    .pressFeedback(interaction, pressScale = 0.985f)
+                    .clickable(
+                        interactionSource = interaction,
+                        indication = LocalIndication.current,
+                        onClick = onClick,
+                    )
+            } else Modifier,
+        )
 
     Row(
-        modifier = modifier
-            .clip(shape)
-            .background(background, shape)
-            .border(1.dp, edge, shape)
-            .then(click),
+        modifier = modifier.then(surface),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (accent != null) {
@@ -354,11 +396,22 @@ fun Pill(
     icon: ImageVector? = null,
     onClick: (() -> Unit)? = null,
 ) {
+    val interaction = remember { MutableInteractionSource() }
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(100.dp))
             .background(color)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .hoverable(interaction)
+            .pressFeedback(interaction, enabled = onClick != null, pressScale = 0.94f, hoverScale = 1.03f)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(
+                        interactionSource = interaction,
+                        indication = LocalIndication.current,
+                        onClick = onClick,
+                    )
+                } else Modifier,
+            )
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -509,6 +562,7 @@ fun EmptyState(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .staggerIn(0)
             .padding(horizontal = 24.dp, vertical = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -20,7 +21,6 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,6 +46,7 @@ import com.ledgerline.journal.ui.components.PnlBars
 import com.ledgerline.journal.ui.components.PrimaryButton
 import com.ledgerline.journal.ui.components.ScreenHeader
 import com.ledgerline.journal.ui.components.SegmentedControl
+import com.ledgerline.journal.ui.components.ShimmerBlock
 import com.ledgerline.journal.ui.components.WinRateRing
 import com.ledgerline.journal.ui.theme.Loss
 import com.ledgerline.journal.ui.theme.Profit
@@ -55,6 +56,7 @@ import com.ledgerline.journal.ui.theme.TextMuted
 import com.ledgerline.journal.ui.theme.TextSecondary
 import com.ledgerline.journal.ui.theme.White
 import com.ledgerline.journal.ui.theme.pnlColor
+import com.ledgerline.journal.ui.theme.staggerIn
 import com.ledgerline.journal.util.Format
 import kotlin.math.abs
 
@@ -73,13 +75,32 @@ fun AnalyticsContent(state: AnalyticsUiState, onOpenJournal: () -> Unit) {
     if (state.loading) {
         InsightsSurface {
             InsightsHeader()
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(220.dp),
-                contentAlignment = Alignment.Center,
+            LedgerCard(
+                modifier = Modifier.staggerIn(0),
+                corner = 24.dp,
+                contentPadding = PaddingValues(16.dp),
             ) {
-                CircularProgressIndicator(color = Signal, strokeWidth = 2.5.dp)
+                ShimmerBlock(Modifier.fillMaxWidth(0.45f).height(13.dp))
+                Spacer(Modifier.height(18.dp))
+                ShimmerBlock(Modifier.fillMaxWidth().height(140.dp), corner = 14.dp)
+                Spacer(Modifier.height(14.dp))
+                ShimmerBlock(Modifier.fillMaxWidth(0.3f).height(20.dp))
+            }
+            Row(
+                modifier = Modifier.staggerIn(1),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                repeat(2) {
+                    LedgerCard(
+                        modifier = Modifier.weight(1f),
+                        corner = 22.dp,
+                        contentPadding = PaddingValues(16.dp),
+                    ) {
+                        ShimmerBlock(Modifier.size(92.dp), corner = 46.dp, base = Signal.copy(alpha = 0.10f))
+                        Spacer(Modifier.height(10.dp))
+                        ShimmerBlock(Modifier.fillMaxWidth(0.5f).height(9.dp))
+                    }
+                }
             }
         }
         return
@@ -103,7 +124,11 @@ fun AnalyticsContent(state: AnalyticsUiState, onOpenJournal: () -> Unit) {
     InsightsSurface {
         InsightsHeader()
 
-        LedgerCard(corner = 24.dp, contentPadding = PaddingValues(16.dp)) {
+        LedgerCard(
+            modifier = Modifier.staggerIn(0),
+            corner = 24.dp,
+            contentPadding = PaddingValues(16.dp),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Performance", style = MaterialTheme.typography.titleSmall, color = White)
@@ -161,7 +186,10 @@ fun AnalyticsContent(state: AnalyticsUiState, onOpenJournal: () -> Unit) {
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            modifier = Modifier.staggerIn(1),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             LedgerCard(
                 modifier = Modifier.weight(1f),
                 corner = 22.dp,
@@ -249,7 +277,11 @@ fun AnalyticsContent(state: AnalyticsUiState, onOpenJournal: () -> Unit) {
         }
 
         if (stats.byStrategy.isNotEmpty()) {
-            ChartFrame(title = "By strategy", subtitle = "Profit and hit rate per playbook") {
+            ChartFrame(
+                title = "By strategy",
+                subtitle = "Profit and hit rate per playbook",
+                modifier = Modifier.staggerIn(4),
+            ) {
                 val maxAbs = stats.byStrategy.maxOf { abs(it.pnl) }.coerceAtLeast(1.0)
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     stats.byStrategy.take(6).forEach { bucket ->
@@ -260,7 +292,11 @@ fun AnalyticsContent(state: AnalyticsUiState, onOpenJournal: () -> Unit) {
         }
 
         if (stats.bySession.isNotEmpty()) {
-            ChartFrame(title = "By session", subtitle = "Where your edge actually lives") {
+            ChartFrame(
+                title = "By session",
+                subtitle = "Where your edge actually lives",
+                modifier = Modifier.staggerIn(5),
+            ) {
                 val maxAbs = stats.bySession.maxOf { abs(it.pnl) }.coerceAtLeast(1.0)
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     stats.bySession.take(4).forEach { bucket ->
@@ -282,6 +318,7 @@ fun AnalyticsContent(state: AnalyticsUiState, onOpenJournal: () -> Unit) {
             ChartFrame(
                 title = "Behavioral edge",
                 subtitle = "P&L and hit rate by how you traded",
+                modifier = Modifier.staggerIn(6),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     SegmentedControl(
@@ -300,7 +337,11 @@ fun AnalyticsContent(state: AnalyticsUiState, onOpenJournal: () -> Unit) {
         }
 
         if (stats.closedTrades > 0) {
-            LedgerCard(corner = 22.dp, contentPadding = PaddingValues(16.dp)) {
+            LedgerCard(
+                modifier = Modifier.staggerIn(7),
+                corner = 22.dp,
+                contentPadding = PaddingValues(16.dp),
+            ) {
                 Text("Habits", style = MaterialTheme.typography.titleSmall, color = White)
                 Spacer(Modifier.height(6.dp))
                 InfoRow("Average hold", Format.duration(stats.avgHoldMillis))
@@ -317,6 +358,7 @@ fun AnalyticsContent(state: AnalyticsUiState, onOpenJournal: () -> Unit) {
             text = "Open the journal",
             onClick = onOpenJournal,
             icon = Icons.Rounded.ChevronRight,
+            modifier = Modifier.staggerIn(8),
         )
 
         Spacer(Modifier.height(96.dp))

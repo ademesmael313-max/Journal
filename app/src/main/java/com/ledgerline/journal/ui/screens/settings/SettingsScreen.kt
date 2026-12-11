@@ -1,10 +1,12 @@
 package com.ledgerline.journal.ui.screens.settings
 
 import android.content.Intent
-import android.widget.Toast
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +55,7 @@ import com.ledgerline.journal.ui.components.DangerButton
 import com.ledgerline.journal.ui.components.IconTile
 import com.ledgerline.journal.ui.components.LedgerCard
 import com.ledgerline.journal.ui.components.LedgerDivider
+import com.ledgerline.journal.ui.components.LocalToast
 import com.ledgerline.journal.ui.components.NumberField
 import com.ledgerline.journal.ui.components.OptionPicker
 import com.ledgerline.journal.ui.components.Pill
@@ -68,15 +71,18 @@ import com.ledgerline.journal.ui.theme.SignalSoft
 import com.ledgerline.journal.ui.theme.TextMuted
 import com.ledgerline.journal.ui.theme.TextSecondary
 import com.ledgerline.journal.ui.theme.White
+import com.ledgerline.journal.ui.theme.pressFeedback
+import com.ledgerline.journal.ui.theme.staggerIn
 
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel, guest: Boolean = false, onSignedOut: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val toast = LocalToast.current
 
     state.message?.let { msg ->
         LaunchedEffect(msg) {
-            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+            toast?.show(msg)
             viewModel.dismissMessage()
         }
     }
@@ -149,10 +155,19 @@ fun SettingsContent(
             name = if (guest) "Local guest journal" else state.displayName.ifBlank { "Google account" },
             detail = if (guest) "Stored only on this device; not synced to Google." else state.email,
             guest = guest,
+            modifier = Modifier.staggerIn(0),
         )
 
-        SectionHeader(title = "Preferences", subtitle = "Applies to every new trade")
-        LedgerCard(corner = 22.dp, contentPadding = PaddingValues(16.dp)) {
+        SectionHeader(
+            title = "Preferences",
+            subtitle = "Applies to every new trade",
+            modifier = Modifier.staggerIn(1),
+        )
+        LedgerCard(
+            modifier = Modifier.staggerIn(1),
+            corner = 22.dp,
+            contentPadding = PaddingValues(16.dp),
+        ) {
             Column(
                 Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -203,8 +218,16 @@ fun SettingsContent(
             loading = state.saving,
         )
 
-        SectionHeader(title = "Journal tools", subtitle = "Export, back up and restore")
-        LedgerCard(corner = 22.dp, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) {
+        SectionHeader(
+            title = "Journal tools",
+            subtitle = "Export, back up and restore",
+            modifier = Modifier.staggerIn(3),
+        )
+        LedgerCard(
+            modifier = Modifier.staggerIn(3),
+            corner = 22.dp,
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+        ) {
             ToolRow(
                 icon = Icons.Rounded.TableChart,
                 tint = Cyan,
@@ -245,8 +268,12 @@ fun SettingsContent(
             Text(label, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
         }
 
-        SectionHeader(title = "Account")
-        LedgerCard(corner = 22.dp, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) {
+        SectionHeader(title = "Account", modifier = Modifier.staggerIn(5))
+        LedgerCard(
+            modifier = Modifier.staggerIn(5),
+            corner = 22.dp,
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+        ) {
             ToolRow(
                 icon = Icons.Rounded.Logout,
                 tint = TextSecondary,
@@ -259,6 +286,7 @@ fun SettingsContent(
         DangerButton(
             text = "Delete all trades",
             onClick = { confirmDelete = true },
+            modifier = Modifier.staggerIn(6),
             enabled = state.busyLabel == null && state.tradeCount > 0,
             icon = Icons.Rounded.DeleteOutline,
         )
@@ -268,7 +296,7 @@ fun SettingsContent(
 }
 
 @Composable
-private fun ProfileCard(name: String, detail: String, guest: Boolean) {
+private fun ProfileCard(name: String, detail: String, guest: Boolean, modifier: Modifier = Modifier) {
     val initials = name
         .trim()
         .split(" ")
@@ -277,7 +305,7 @@ private fun ProfileCard(name: String, detail: String, guest: Boolean) {
         .joinToString("") { it.first().uppercase() }
         .ifBlank { "LL" }
 
-    LedgerCard(corner = 24.dp, contentPadding = PaddingValues(16.dp)) {
+    LedgerCard(modifier = modifier, corner = 24.dp, contentPadding = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
@@ -333,10 +361,17 @@ private fun ToolRow(
     onClick: () -> Unit,
 ) {
     val contentAlpha = if (enabled) 1f else 0.45f
+    val interaction = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = enabled) { onClick() }
+            .hoverable(interaction)
+            .pressFeedback(interaction, enabled = enabled, pressScale = 0.985f)
+            .clickable(
+                interactionSource = interaction,
+                indication = LocalIndication.current,
+                enabled = enabled,
+            ) { onClick() }
             .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

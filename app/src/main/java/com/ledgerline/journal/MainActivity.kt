@@ -6,7 +6,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import com.ledgerline.journal.ui.AppRoot
+import com.ledgerline.journal.ui.components.LedgerToastHost
+import com.ledgerline.journal.ui.components.LocalToast
+import com.ledgerline.journal.ui.components.ToastController
 import com.ledgerline.journal.ui.theme.LedgerBackdrop
 import com.ledgerline.journal.ui.theme.LedgerlineTheme
 
@@ -22,9 +30,15 @@ class MainActivity : ComponentActivity() {
         val container = (application as LedgerlineApp).container
 
         setContent {
-            LedgerlineTheme {
-                LedgerBackdrop {
-                    AppRoot(container = container)
+            val toast = remember { ToastController() }
+            CompositionLocalProvider(LocalToast provides toast) {
+                LedgerlineTheme {
+                    Box(Modifier.fillMaxSize()) {
+                        LedgerBackdrop {
+                            AppRoot(container = container)
+                        }
+                        LedgerToastHost(toast)
+                    }
                 }
             }
         }

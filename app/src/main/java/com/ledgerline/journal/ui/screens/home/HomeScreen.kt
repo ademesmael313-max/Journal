@@ -1,5 +1,7 @@
 package com.ledgerline.journal.ui.screens.home
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -29,7 +31,6 @@ import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.TrendingDown
 import androidx.compose.material.icons.rounded.TrendingUp
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -52,9 +53,11 @@ import com.ledgerline.journal.ui.components.LedgerCard
 import com.ledgerline.journal.ui.components.MetricTile
 import com.ledgerline.journal.ui.components.PrimaryButton
 import com.ledgerline.journal.ui.components.SectionHeader
+import com.ledgerline.journal.ui.components.SkeletonTradeList
 import com.ledgerline.journal.ui.components.TradeCard
 import com.ledgerline.journal.ui.theme.GlassEdgeSoft
 import com.ledgerline.journal.ui.theme.Loss
+import com.ledgerline.journal.ui.theme.Motion
 import com.ledgerline.journal.ui.theme.Profit
 import com.ledgerline.journal.ui.theme.Signal
 import com.ledgerline.journal.ui.theme.SignalSoft
@@ -63,6 +66,7 @@ import com.ledgerline.journal.ui.theme.TextMuted
 import com.ledgerline.journal.ui.theme.TextSecondary
 import com.ledgerline.journal.ui.theme.White
 import com.ledgerline.journal.ui.theme.pnlColor
+import com.ledgerline.journal.ui.theme.staggerIn
 import com.ledgerline.journal.util.Format
 
 @Composable
@@ -97,15 +101,19 @@ fun HomeContent(
     ) {
         Spacer(Modifier.height(8.dp))
 
-        HomeHeader(displayName = state.profile.displayName)
+        HomeHeader(displayName = state.profile.displayName, modifier = Modifier.staggerIn(0))
 
         NetPerformanceCard(
             stats = stats,
             currency = state.currency,
             hideAmounts = state.hideAmounts,
+            modifier = Modifier.staggerIn(1),
         )
 
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            modifier = Modifier.staggerIn(2),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             MetricTile(
                 label = "Win rate",
                 value = Format.percent(stats.winRate * 100.0, 0),
@@ -123,7 +131,10 @@ fun HomeContent(
                 modifier = Modifier.weight(1f),
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            modifier = Modifier.staggerIn(3),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             MetricTile(
                 label = "Profit factor",
                 value = Format.ratio(stats.profitFactor),
@@ -147,60 +158,63 @@ fun HomeContent(
             subtitle = if (state.recent.isEmpty()) null else "Your last ${state.recent.size} entries",
             actionLabel = if (state.recent.isEmpty()) null else "See all",
             onAction = onOpenJournal,
+            modifier = Modifier.staggerIn(4),
         )
 
-        when {
-            state.loading -> Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(120.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator(color = Signal, strokeWidth = 2.5.dp)
-            }
+        Crossfade(
+            targetState = state.loading,
+            animationSpec = tween(300, easing = Motion.Standard),
+            label = "homeRecent",
+        ) { loading ->
+            when {
+                loading -> SkeletonTradeList(count = 3)
 
-            state.recent.isEmpty() -> LedgerCard(
-                corner = 24.dp,
-                contentPadding = PaddingValues(18.dp),
-            ) {
-                IconTile(Icons.Rounded.Bolt, SignalSoft, size = 42.dp, iconSize = 20.dp)
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    "Your first entry starts here.",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = White,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "Log the trade and the thinking behind it — the numbers follow.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextSecondary,
-                )
-                Spacer(Modifier.height(14.dp))
-                PrimaryButton(
-                    text = "Add your first trade",
-                    onClick = onNewTrade,
-                )
-            }
+                state.recent.isEmpty() -> LedgerCard(
+                    corner = 24.dp,
+                    contentPadding = PaddingValues(18.dp),
+                ) {
+                    IconTile(Icons.Rounded.Bolt, SignalSoft, size = 42.dp, iconSize = 20.dp)
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        "Your first entry starts here.",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = White,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Log the trade and the thinking behind it — the numbers follow.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    PrimaryButton(
+                        text = "Add your first trade",
+                        onClick = onNewTrade,
+                    )
+                }
 
-            else -> state.recent.forEach { trade ->
-                TradeCard(
-                    trade = trade,
-                    currency = state.currency,
-                    hideAmounts = state.hideAmounts,
-                    onClick = { onOpenTrade(trade.id) },
-                )
+                else -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    state.recent.forEachIndexed { index, trade ->
+                        TradeCard(
+                            trade = trade,
+                            currency = state.currency,
+                            hideAmounts = state.hideAmounts,
+                            modifier = Modifier.staggerIn(index),
+                            onClick = { onOpenTrade(trade.id) },
+                        )
+                    }
+                }
             }
         }
 
-        InsightsCta(onClick = onOpenAnalytics)
+        InsightsCta(onClick = onOpenAnalytics, modifier = Modifier.staggerIn(5))
 
         Spacer(Modifier.height(96.dp))
     }
 }
 
 @Composable
-private fun HomeHeader(displayName: String) {
+private fun HomeHeader(displayName: String, modifier: Modifier = Modifier) {
     val initials = displayName
         .trim()
         .split(" ")
@@ -208,7 +222,7 @@ private fun HomeHeader(displayName: String) {
         .take(2)
         .joinToString("") { it.first().uppercase() }
 
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Eyebrow("Ledgerline", color = SignalSoft)
             Spacer(Modifier.height(5.dp))
@@ -249,13 +263,18 @@ private fun HomeHeader(displayName: String) {
 }
 
 @Composable
-private fun NetPerformanceCard(stats: JournalStats, currency: String, hideAmounts: Boolean) {
+private fun NetPerformanceCard(
+    stats: JournalStats,
+    currency: String,
+    hideAmounts: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val shape = RoundedCornerShape(28.dp)
     val positive = stats.netPnl >= 0.0
     val trendTint = if (positive) Profit else Loss
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(shape)
             .background(
@@ -386,10 +405,10 @@ private fun HeroDivider() {
 }
 
 @Composable
-private fun InsightsCta(onClick: () -> Unit) {
+private fun InsightsCta(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(22.dp)
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(shape)
             .background(

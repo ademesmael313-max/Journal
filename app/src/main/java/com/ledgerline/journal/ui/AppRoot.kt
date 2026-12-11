@@ -4,8 +4,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.padding
@@ -20,6 +18,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
@@ -34,6 +34,7 @@ import com.ledgerline.journal.ui.components.LedgerBottomBar
 import com.ledgerline.journal.ui.components.NewTradeFab
 import com.ledgerline.journal.ui.navigation.Routes
 import com.ledgerline.journal.ui.navigation.navigateBottom
+import com.ledgerline.journal.ui.theme.Motion
 import com.ledgerline.journal.ui.screens.analytics.AnalyticsScreen
 import com.ledgerline.journal.ui.screens.analytics.AnalyticsViewModel
 import com.ledgerline.journal.ui.screens.auth.FirebaseSetupScreen
@@ -96,6 +97,8 @@ fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val showBars = currentRoute in Routes.topLevel
+    // 20dp rise used by the page transition, in pixels.
+    val pageLift = with(LocalDensity.current) { 20.dp.roundToPx() }
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -124,12 +127,20 @@ fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> 
             startDestination = Routes.HOME,
             modifier = Modifier.padding(padding),
             enterTransition = {
-                fadeIn(tween(220)) + scaleIn(initialScale = 0.985f, animationSpec = tween(220))
+                fadeIn(tween(400, easing = Motion.Standard)) +
+                    slideInVertically(tween(480, easing = Motion.Emphasized)) { pageLift }
             },
-            exitTransition = { fadeOut(tween(160)) },
-            popEnterTransition = { fadeIn(tween(220)) },
+            exitTransition = {
+                fadeOut(tween(200, easing = Motion.Standard)) +
+                    slideOutVertically(tween(260, easing = Motion.Standard)) { -pageLift / 3 }
+            },
+            popEnterTransition = {
+                fadeIn(tween(360, easing = Motion.Standard)) +
+                    slideInVertically(tween(420, easing = Motion.Emphasized)) { -pageLift / 2 }
+            },
             popExitTransition = {
-                fadeOut(tween(180)) + scaleOut(targetScale = 0.985f, animationSpec = tween(180))
+                fadeOut(tween(220, easing = Motion.Standard)) +
+                    slideOutVertically(tween(280, easing = Motion.Standard)) { pageLift / 2 }
             },
         ) {
             composable(Routes.HOME) {

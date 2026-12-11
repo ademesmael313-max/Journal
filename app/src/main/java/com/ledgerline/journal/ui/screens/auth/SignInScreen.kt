@@ -22,12 +22,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -42,7 +46,6 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.ShowChart
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -69,15 +72,19 @@ import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.common.api.ApiException
 import com.ledgerline.journal.data.repo.AuthRepository
 import com.ledgerline.journal.ui.components.LedgerCard
+import com.ledgerline.journal.ui.components.PulsingDots
 import com.ledgerline.journal.ui.components.SecondaryButton
 import com.ledgerline.journal.ui.theme.Cyan
 import com.ledgerline.journal.ui.theme.Ink
 import com.ledgerline.journal.ui.theme.Loss
+import com.ledgerline.journal.ui.theme.Motion
 import com.ledgerline.journal.ui.theme.Profit
 import com.ledgerline.journal.ui.theme.Signal
 import com.ledgerline.journal.ui.theme.TextMuted
 import com.ledgerline.journal.ui.theme.TextSecondary
 import com.ledgerline.journal.ui.theme.White
+import com.ledgerline.journal.ui.theme.shakeOnError
+import com.ledgerline.journal.ui.theme.staggerIn
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
@@ -209,7 +216,7 @@ fun SignInContent(
 
             Spacer(Modifier.height(44.dp))
 
-            LedgerCard(contentPadding = PaddingValues(18.dp)) {
+            LedgerCard(modifier = Modifier.staggerIn(0), contentPadding = PaddingValues(18.dp)) {
                 FeatureRow(Icons.Rounded.ShowChart, "Log the numbers", "Entry, exit, stop, target, size, fees — P&L and R-multiple calculated for you.", Cyan)
                 Spacer(Modifier.height(16.dp))
                 FeatureRow(Icons.Rounded.Psychology, "Log the mindset", "Emotion, mistakes, plan adherence and a self-rating for every single trade.", Signal)
@@ -219,7 +226,7 @@ fun SignInContent(
 
             Spacer(Modifier.height(24.dp))
 
-            LedgerCard(contentPadding = PaddingValues(18.dp)) {
+            LedgerCard(modifier = Modifier.staggerIn(1), contentPadding = PaddingValues(18.dp)) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -297,20 +304,28 @@ fun SignInContent(
             GoogleButton(
                 loading = loading,
                 onClick = onGoogle,
+                modifier = Modifier.staggerIn(2),
             )
 
             Spacer(Modifier.height(12.dp))
-            SecondaryButton("Continue on this device", onGuest)
+            SecondaryButton("Continue on this device", onGuest, modifier = Modifier.staggerIn(3))
             Text("Guest trades stay on this device and do not automatically sync.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
 
-            error?.let { message ->
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    text = message,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Loss,
-                    textAlign = TextAlign.Center,
-                )
+            AnimatedVisibility(
+                visible = error != null,
+                enter = fadeIn(tween(220)) + slideInVertically(tween(260, easing = Motion.Standard)) { -it / 2 },
+                exit = fadeOut(tween(140)),
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        text = error.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Loss,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.shakeOnError(error),
+                    )
+                }
             }
 
             Spacer(Modifier.height(28.dp))
@@ -370,9 +385,13 @@ private fun FeatureRow(icon: ImageVector, title: String, body: String, tint: Col
 
 /** White Google-branded pill. The "G" is drawn with four arcs plus the blue crossbar. */
 @Composable
-fun GoogleButton(loading: Boolean, onClick: () -> Unit) {
+fun GoogleButton(
+    loading: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(56.dp)
             .clip(RoundedCornerShape(16.dp))
@@ -382,12 +401,7 @@ fun GoogleButton(loading: Boolean, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.Center,
     ) {
         if (loading) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(20.dp),
-                strokeWidth = 2.dp,
-                color = Color(0xFF1F1F1F),
-                trackColor = Color.Transparent,
-            )
+            PulsingDots(Color(0xFF1F1F1F), dotSize = 6.dp)
             Spacer(Modifier.width(12.dp))
             Text("Signing in…", color = Color(0xFF1F1F1F), style = MaterialTheme.typography.titleMedium)
         } else {
@@ -484,10 +498,20 @@ private fun AuthModeTab(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val background by animateColorAsState(
+        targetValue = if (selected) Signal else Color.Transparent,
+        animationSpec = tween(220, easing = Motion.Standard),
+        label = "authTabBg",
+    )
+    val textColor by animateColorAsState(
+        targetValue = if (selected) White else TextSecondary,
+        animationSpec = tween(220, easing = Motion.Standard),
+        label = "authTabText",
+    )
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(9.dp))
-            .background(if (selected) Signal else Color.Transparent)
+            .background(background)
             .clickable(onClick = onClick)
             .padding(vertical = 9.dp),
         contentAlignment = Alignment.Center,
@@ -495,7 +519,7 @@ private fun AuthModeTab(
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
-            color = if (selected) White else TextSecondary,
+            color = textColor,
         )
     }
 }

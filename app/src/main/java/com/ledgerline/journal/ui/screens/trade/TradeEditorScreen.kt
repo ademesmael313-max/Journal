@@ -1,6 +1,9 @@
 package com.ledgerline.journal.ui.screens.trade
 
-import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -20,7 +23,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,7 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,33 +49,38 @@ import com.ledgerline.journal.ui.components.LedgerCard
 import com.ledgerline.journal.ui.components.LedgerFilterChip
 import com.ledgerline.journal.ui.components.LedgerTextField
 import com.ledgerline.journal.ui.components.LedgerTopBar
+import com.ledgerline.journal.ui.components.LocalToast
 import com.ledgerline.journal.ui.components.NumberField
 import com.ledgerline.journal.ui.components.OptionPicker
 import com.ledgerline.journal.ui.components.PrimaryButton
 import com.ledgerline.journal.ui.components.SegmentedControl
+import com.ledgerline.journal.ui.components.ShimmerBlock
 import com.ledgerline.journal.ui.components.StarRating
 import com.ledgerline.journal.ui.components.SwitchRow
 import com.ledgerline.journal.ui.components.TagEditor
 import com.ledgerline.journal.ui.theme.GlassEdgeSoft
 import com.ledgerline.journal.ui.theme.Loss
+import com.ledgerline.journal.ui.theme.Motion
 import com.ledgerline.journal.ui.theme.Signal
 import com.ledgerline.journal.ui.theme.SignalSoft
 import com.ledgerline.journal.ui.theme.TextMuted
 import com.ledgerline.journal.ui.theme.TextSecondary
 import com.ledgerline.journal.ui.theme.White
 import com.ledgerline.journal.ui.theme.pnlColor
+import com.ledgerline.journal.ui.theme.shakeOnError
+import com.ledgerline.journal.ui.theme.staggerIn
 import com.ledgerline.journal.util.Format
 
 @Composable
 fun TradeEditorScreen(viewModel: TradeEditorViewModel, onBack: () -> Unit, onSaved: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val context = LocalContext.current
+    val toast = LocalToast.current
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
                 EditorEvent.Saved, EditorEvent.Deleted -> onSaved()
-                is EditorEvent.Error -> Toast.makeText(context, event.message, Toast.LENGTH_LONG).show()
+                is EditorEvent.Error -> toast?.show(event.message)
             }
         }
     }
@@ -121,18 +127,25 @@ fun TradeEditorContent(
         LedgerTopBar(if (state.isNew) "New trade" else "Edit trade", onBack = onBack)
 
         if (state.loading) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(200.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator(color = Signal, strokeWidth = 2.5.dp)
+            Column(Modifier.staggerIn(0), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                repeat(2) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(MaterialTheme.colorScheme.surface)
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(11.dp),
+                    ) {
+                        ShimmerBlock(Modifier.fillMaxWidth(0.4f).height(12.dp))
+                        repeat(3) { ShimmerBlock(Modifier.fillMaxWidth().height(48.dp), corner = 14.dp) }
+                    }
+                }
             }
             return@Column
         }
 
-        FormSection(step = "01", title = "The position") {
+        FormSection(step = "01", title = "The position", modifier = Modifier.staggerIn(0)) {
             LedgerTextField(
                 value = f.symbol,
                 onValueChange = { v -> onUpdate { it.copy(symbol = v) } },
@@ -205,34 +218,46 @@ fun TradeEditorContent(
         }
 
         val plan = f.riskPlan(state.profile)
-        RiskPreview(plan)
+        RiskPreview(plan, modifier = Modifier.staggerIn(1))
 
-        FormSection(step = "02", title = "The exit") {
+        FormSection(step = "02", title = "The exit", modifier = Modifier.staggerIn(2)) {
             SwitchRow(
                 title = "Trade closed",
                 subtitle = "Add your exit to calculate performance",
                 checked = f.isClosed,
                 onChange = onClosed,
             )
-            if (f.isClosed) {
-                NumberField(
-                    value = f.exitPrice,
-                    onValueChange = { v -> onUpdate { it.copy(exitPrice = v) } },
-                    label = "Exit price",
-                    isError = state.errors.containsKey("exitPrice"),
-                    supportingText = state.errors["exitPrice"],
-                )
-                DateTimeField(
-                    "Exit time",
-                    f.exitTime,
-                    { it?.let(onExitTime) },
-                    isError = state.errors.containsKey("exitTime"),
-                )
-                state.errors["exitTime"]?.let { Text(it, color = Loss, style = MaterialTheme.typography.bodySmall) }
+            AnimatedVisibility(
+                visible = f.isClosed,
+                enter = fadeIn(tween(240)) + slideInVertically(tween(300, easing = Motion.Standard)) { -it / 3 },
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                    NumberField(
+                        value = f.exitPrice,
+                        onValueChange = { v -> onUpdate { it.copy(exitPrice = v) } },
+                        label = "Exit price",
+                        isError = state.errors.containsKey("exitPrice"),
+                        supportingText = state.errors["exitPrice"],
+                    )
+                    DateTimeField(
+                        "Exit time",
+                        f.exitTime,
+                        { it?.let(onExitTime) },
+                        isError = state.errors.containsKey("exitTime"),
+                    )
+                    state.errors["exitTime"]?.let { message ->
+                        Text(
+                            message,
+                            color = Loss,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.shakeOnError(message),
+                        )
+                    }
+                }
             }
         }
 
-        FormSection(step = "03", title = "The process") {
+        FormSection(step = "03", title = "The process", modifier = Modifier.staggerIn(3)) {
             LedgerTextField(
                 value = f.strategy,
                 onValueChange = { v -> onUpdate { it.copy(strategy = v) } },
@@ -289,9 +314,21 @@ fun TradeEditorContent(
             )
         }
 
-        state.errors["save"]?.let { Text(it, color = Loss, style = MaterialTheme.typography.bodySmall) }
+        state.errors["save"]?.let { message ->
+            Text(
+                message,
+                color = Loss,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.shakeOnError(message),
+            )
+        }
 
-        PrimaryButton("Save trade", onSave, loading = state.saving)
+        PrimaryButton(
+            "Save trade",
+            onSave,
+            modifier = Modifier.staggerIn(4),
+            loading = state.saving,
+        )
 
         Spacer(Modifier.height(96.dp))
     }
@@ -302,9 +339,10 @@ fun TradeEditorContent(
 private fun FormSection(
     step: String,
     title: String,
+    modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    LedgerCard(corner = 22.dp, contentPadding = PaddingValues(16.dp)) {
+    LedgerCard(modifier = modifier, corner = 22.dp, contentPadding = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
@@ -329,13 +367,13 @@ private fun FormSection(
 
 /** Live readout of cash at risk, planned R and position size while typing. */
 @Composable
-private fun RiskPreview(plan: RiskPlan) {
+private fun RiskPreview(plan: RiskPlan, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(22.dp)
     val hasRisk = plan.riskAmount != null && plan.riskAmount > 0.0
     val tint = if (hasRisk) SignalSoft else TextMuted
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(shape)
             .background(

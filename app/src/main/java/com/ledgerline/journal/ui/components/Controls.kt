@@ -1,9 +1,18 @@
 package com.ledgerline.journal.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +21,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,7 +36,6 @@ import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -42,27 +51,36 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ledgerline.journal.ui.theme.Amber
+import com.ledgerline.journal.ui.theme.LocalMotionEnabled
 import com.ledgerline.journal.ui.theme.Loss
+import com.ledgerline.journal.ui.theme.Motion
 import com.ledgerline.journal.ui.theme.OutlineStrong
 import com.ledgerline.journal.ui.theme.Signal
 import com.ledgerline.journal.ui.theme.TextMuted
 import com.ledgerline.journal.ui.theme.TextSecondary
 import com.ledgerline.journal.ui.theme.White
+import com.ledgerline.journal.ui.theme.pressFeedback
+import com.ledgerline.journal.ui.theme.shakeOnError
+import kotlin.math.roundToInt
 
 /* --------------------------------- buttons --------------------------------- */
 
@@ -75,12 +93,17 @@ fun PrimaryButton(
     loading: Boolean = false,
     icon: ImageVector? = null,
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val active = enabled && !loading
     Button(
         onClick = onClick,
-        enabled = enabled && !loading,
+        enabled = active,
+        interactionSource = interaction,
         modifier = modifier
             .fillMaxWidth()
-            .height(52.dp),
+            .height(52.dp)
+            .hoverable(interaction)
+            .pressFeedback(interaction, enabled = active, pressScale = 0.96f),
         shape = RoundedCornerShape(16.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = Signal,
@@ -91,12 +114,7 @@ fun PrimaryButton(
         contentPadding = PaddingValues(horizontal = 20.dp),
     ) {
         if (loading) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(18.dp),
-                strokeWidth = 2.dp,
-                color = White,
-                trackColor = Color.Transparent,
-            )
+            PulsingDots(White, dotSize = 6.dp)
             Spacer(Modifier.width(10.dp))
         } else if (icon != null) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -114,12 +132,16 @@ fun SecondaryButton(
     enabled: Boolean = true,
     icon: ImageVector? = null,
 ) {
+    val interaction = remember { MutableInteractionSource() }
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
+        interactionSource = interaction,
         modifier = modifier
             .fillMaxWidth()
-            .height(52.dp),
+            .height(52.dp)
+            .hoverable(interaction)
+            .pressFeedback(interaction, enabled = enabled, pressScale = 0.96f),
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, OutlineStrong),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
@@ -141,12 +163,16 @@ fun DangerButton(
     enabled: Boolean = true,
     icon: ImageVector? = null,
 ) {
+    val interaction = remember { MutableInteractionSource() }
     Button(
         onClick = onClick,
         enabled = enabled,
+        interactionSource = interaction,
         modifier = modifier
             .fillMaxWidth()
-            .height(50.dp),
+            .height(50.dp)
+            .hoverable(interaction)
+            .pressFeedback(interaction, enabled = enabled, pressScale = 0.96f),
         shape = RoundedCornerShape(16.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = Loss.copy(alpha = 0.14f),
@@ -187,13 +213,25 @@ fun LedgerTextField(
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .shakeOnError(if (isError) supportingText else null),
         label = { Text(label) },
         placeholder = placeholder?.let { { Text(it, color = TextMuted) } },
         singleLine = singleLine,
         minLines = minLines,
         isError = isError,
-        supportingText = supportingText?.let { { Text(it) } },
+        supportingText = supportingText?.let { message ->
+            {
+                AnimatedVisibility(
+                    visible = true,
+                    enter = fadeIn(tween(200)) + slideInVertically(tween(220, easing = Motion.Standard)) { -it / 2 },
+                    exit = fadeOut(tween(120)),
+                ) {
+                    Text(message)
+                }
+            }
+        },
         prefix = prefix?.let { { Text(it, color = TextSecondary) } },
         suffix = suffix?.let { { Text(it, color = TextSecondary) } },
         leadingIcon = leadingIcon?.let { { Icon(it, contentDescription = null, tint = TextSecondary) } },
@@ -261,36 +299,64 @@ fun <T> SegmentedControl(
     modifier: Modifier = Modifier,
     height: Dp = 44.dp,
 ) {
-    Row(
+    val motion = LocalMotionEnabled.current
+    val index = options.indexOf(selected).coerceAtLeast(0)
+    var rowWidth by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    val itemWidth = if (options.isEmpty()) 0f else rowWidth.toFloat() / options.size
+    val targetX = itemWidth * index
+    val indicatorX by animateFloatAsState(
+        targetValue = targetX,
+        animationSpec = if (motion) Motion.Press else tween(0),
+        label = "segmentIndicator",
+    )
+
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .padding(3.dp),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        options.forEach { option ->
-            val isSelected = option == selected
+        if (itemWidth > 0f && options.isNotEmpty()) {
             Box(
                 modifier = Modifier
-                    .weight(1f)
+                    .offset { IntOffset(indicatorX.roundToInt(), 0) }
+                    .width(with(density) { itemWidth.toDp() })
                     .height(height - 6.dp)
                     .clip(RoundedCornerShape(11.dp))
-                    .background(if (isSelected) Signal.copy(alpha = 0.22f) else Color.Transparent)
-                    .border(
-                        width = 1.dp,
-                        color = if (isSelected) Signal.copy(alpha = 0.55f) else Color.Transparent,
-                        shape = RoundedCornerShape(11.dp),
-                    )
-                    .clickable { onSelect(option) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = label(option),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (isSelected) White else TextSecondary,
-                    maxLines = 1,
+                    .background(Signal.copy(alpha = 0.22f))
+                    .border(1.dp, Signal.copy(alpha = 0.55f), RoundedCornerShape(11.dp)),
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .onSizeChanged { rowWidth = it.width },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            options.forEach { option ->
+                val isSelected = option == selected
+                val textColor by animateColorAsState(
+                    targetValue = if (isSelected) White else TextSecondary,
+                    animationSpec = tween(Motion.Short),
+                    label = "segmentText",
                 )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(height - 6.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .clickable { onSelect(option) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label(option),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = textColor,
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }
@@ -351,6 +417,12 @@ fun <T> OptionPicker(
     clearLabel: String = "Not set",
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
+    val interaction = remember { MutableInteractionSource() }
+    val borderColor by animateColorAsState(
+        targetValue = if (expanded) Signal.copy(alpha = 0.7f) else OutlineStrong,
+        animationSpec = tween(300, easing = Motion.Standard),
+        label = "pickerBorder",
+    )
 
     Box(modifier = modifier) {
         Row(
@@ -358,8 +430,10 @@ fun <T> OptionPicker(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                .border(1.dp, OutlineStrong, RoundedCornerShape(14.dp))
-                .clickable { expanded = true }
+                .border(1.dp, borderColor, RoundedCornerShape(14.dp))
+                .hoverable(interaction)
+                .pressFeedback(interaction, pressScale = 0.98f)
+                .clickable(interactionSource = interaction, indication = null) { expanded = true }
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -438,11 +512,14 @@ fun SwitchRow(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
 ) {
+    val interaction = remember { MutableInteractionSource() }
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .clickable { onChange(!checked) }
+            .hoverable(interaction)
+            .pressFeedback(interaction, pressScale = 0.985f)
+            .clickable(interactionSource = interaction, indication = null) { onChange(!checked) }
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
