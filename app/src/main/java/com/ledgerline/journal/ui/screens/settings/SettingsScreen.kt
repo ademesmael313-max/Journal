@@ -22,6 +22,11 @@ import com.ledgerline.journal.ui.theme.*
 fun SettingsScreen(viewModel: SettingsViewModel, guest: Boolean = false, onSignedOut: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    var mt5Account by remember { mutableStateOf("") }
+    var mt5Zone by remember { mutableStateOf("") }
+    val mt5Picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { viewModel.previewMt5(context.applicationContext, it, mt5Account, mt5Zone) }
+    }
     var confirmDelete by remember { mutableStateOf(false) }
     var pendingBackup by remember { mutableStateOf<Uri?>(null) }
     val exportBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -57,6 +62,25 @@ fun SettingsScreen(viewModel: SettingsViewModel, guest: Boolean = false, onSigne
             }
         })
         SecondaryButton("Share journal as CSV", { val send = Intent(Intent.ACTION_SEND).setType("text/csv").putExtra(Intent.EXTRA_SUBJECT, "Ledgerline journal").putExtra(Intent.EXTRA_TEXT, viewModel.buildCsv()); context.startActivity(Intent.createChooser(send, "Share journal")) })
+        Text("MT5 closed-position import", style = MaterialTheme.typography.titleMedium)
+        Text("Requires a normalized UTF-8 CSV, not the original MT5 HTML report. Use position,symbol,type,volume,open_time,open_price,close_time,close_price,commission,swap,profit as headers. Dates: yyyy.MM.dd HH:mm:ss. Amounts must be in ${state.profile.currency}; commission and swap must be signed. See MT5_IMPORT.md for details.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+        LedgerTextField(mt5Account, { mt5Account = it }, "MT5 account identifier", supportingText = "Use the same identifier each time to avoid duplicates")
+        LedgerTextField(mt5Zone, { mt5Zone = it }, "Report time zone", supportingText = "IANA zone, e.g. UTC or Europe/Helsinki; confirm broker server time")
+        SecondaryButton("Choose MT5 CSV", { mt5Picker.launch(arrayOf("text/*", "application/csv", "application/octet-stream")) }, enabled = state.busyLabel == null && mt5Account.isNotBlank() && mt5Zone.isNotBlank())
+        state.mt5Preview?.let { rows ->
+            LedgerCard {
+                Text("Import preview", style = MaterialTheme.typography.titleMedium)
+                Text("${rows.size} new positions · ${state.mt5DuplicateCount} already present", color = TextSecondary)
+                Text("Net P&L: ${if (state.profile.hideAmounts) "••••" else com.ledgerline.journal.util.Format.moneySigned(rows.sumOf { it.brokerNetPnl ?: 0.0 }, state.profile.currency)}", color = TextSecondary)
+                rows.take(5).forEach { trade ->
+                    Text("${trade.symbol} · ${trade.side.label} · ${com.ledgerline.journal.util.TimeUtils.formatDateTime(trade.exitTime ?: 0)} · ${if (state.profile.hideAmounts) "••••" else com.ledgerline.journal.util.Format.moneySigned(trade.brokerNetPnl ?: 0.0, state.profile.currency)}", style = MaterialTheme.typography.bodySmall)
+                }
+                if (rows.size > 5) Text("Showing first 5 positions", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                Text("Confirm the time zone, account currency and values against MT5 before importing. All symbols are classified as Forex and can be changed after import.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                SecondaryButton("Import ${rows.size} positions", viewModel::importMt5, enabled = rows.isNotEmpty() && state.busyLabel == null)
+                TextButton(onClick = viewModel::cancelMt5Preview) { Text("Cancel") }
+            }
+        }
         Text("File backup", style = MaterialTheme.typography.titleMedium)
         Text("Save a JSON backup to a location you choose, including a Drive folder if available. Screenshots are not included.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
         SecondaryButton("Export backup file", { exportBackup.launch("ledgerline-backup.json") }, enabled = state.busyLabel == null)

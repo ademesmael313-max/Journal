@@ -4,6 +4,7 @@ import androidx.lifecycle.viewModelScope
 import android.content.Context
 import android.net.Uri
 import com.ledgerline.journal.data.repo.JournalBackupCodec
+import com.ledgerline.journal.data.imports.Mt5CsvImport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.ledgerline.journal.data.demo.DemoTrades
@@ -43,6 +44,8 @@ data class SettingsUiState(
     val message: String? = null,
     val notionToken: String = "",
     val notionDatabaseId: String = "",
+    val mt5Preview: List<Trade>? = null,
+    val mt5DuplicateCount: Int = 0,
 )
 
 sealed interface SettingsEvent {
@@ -227,6 +230,57 @@ class SettingsViewModel(
             "\"" + v.replace("\"", "\"\"") + "\""
         } else {
             v
+        }
+    }
+
+    fun previewMt5(context: Context, uri: Uri, account: String, timeZone: String) {
+        if (_uiState.value.busyLabel != null) return
+        if (trades.value == null) { _uiState.update { it.copy(message = "Journal is still loading.") }; return }
+        _uiState.update { it.copy(busyLabel = "Reading MT5 CSV…", mt5Preview = null) }
+        viewModelScope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    val zone = java.time.ZoneId.of(timeZone.trim())
+                    val input = context.contentResolver.openInputStream(uri) ?: error("Could not open CSV")
+                    val bytes = input.use { stream ->
+                        val out = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(8192)
+                        while (true) {
+                            val count = stream.read(buffer)
+                            if (count < 0) break
+                            require(out.size() + count <= 5_000_000) { "File exceeds 5 MB." }
+                            out.write(buffer, 0, count)
+                        }
+                        out.toByteArray()
+                    }
+                    val decoder = Charsets.UTF_8.newDecoder().onMalformedInput(java.nio.charset.CodingErrorAction.REPORT).onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                    Mt5CsvImport.parse(decoder.decode(java.nio.ByteBuffer.wrap(bytes)).toString(), account, zone)
+                }
+            }
+            result.fold(onSuccess = { rows ->
+                val existing = trades.value.orEmpty().map { it.id }.toSet()
+                _uiState.update { it.copy(busyLabel = null, mt5Preview = rows.filterNot { row -> row.id in existing }, mt5DuplicateCount = rows.count { row -> row.id in existing }) }
+            }, onFailure = { error ->
+                _uiState.update { it.copy(busyLabel = null, message = error.message ?: "Could not read MT5 CSV") }
+            })
+        }
+    }
+
+    fun cancelMt5Preview() { _uiState.update { it.copy(mt5Preview = null) } }
+
+    fun importMt5() {
+        val rows = _uiState.value.mt5Preview ?: return
+        if (_uiState.value.busyLabel != null) return
+        _uiState.update { it.copy(busyLabel = "Importing positions…", mt5Preview = null) }
+        viewModelScope.launch {
+            var imported = 0
+            val outcome = runCatching {
+                val existing = trades.value?.map { it.id }?.toSet() ?: error("Journal is not loaded")
+                for (trade in rows) {
+                    if (trade.id !in existing) { tradeRepository.save(trade).getOrThrow(); imported++ }
+                }
+            }
+            _uiState.update { it.copy(busyLabel = null, message = outcome.fold({ "Imported $imported MT5 positions." }, { e -> "Import stopped after $imported positions: ${e.message ?: "unknown error"}" })) }
         }
     }
 
