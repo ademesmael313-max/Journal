@@ -52,6 +52,14 @@ fun TradeDetailScreen(viewModel: TradeDetailViewModel, onBack: () -> Unit, onEdi
                 InfoRow("Tags", t.tags.joinToString().ifBlank { "—" })
                 if (t.notes.isNotBlank()) { Spacer(Modifier.height(12.dp)); Text("NOTES", color = TextMuted); Text(t.notes) }
             }
+            if (t.checklistRules.isNotEmpty()) {
+                Text("Checklist · ${t.checklistStrategy}", style = MaterialTheme.typography.titleLarge)
+                LedgerCard {
+                    t.checklistRules.forEach { rule ->
+                        Text("${if (rule in t.checklistCompleted) "✓" else "○"}  $rule", color = if (rule in t.checklistCompleted) Profit else TextSecondary)
+                    }
+                }
+            }
             t.screenshotUri?.let { uri ->
                 Text("Screenshot", style = MaterialTheme.typography.titleLarge)
                 ScreenshotPreview(uri)

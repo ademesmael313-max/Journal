@@ -36,6 +36,7 @@ private fun JSONObject.toBackupMap(): Map<String, Any?> = keys().asSequence().as
     when (val value = get(key)) {
         JSONObject.NULL -> null
         is JSONArray -> (0 until value.length()).map { value.get(it) }
+        is JSONObject -> value.toBackupMap()
         else -> value
     }
 }
