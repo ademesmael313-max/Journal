@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ledgerline.journal.ui.components.*
 import com.ledgerline.journal.ui.screens.home.TradeRow
+import com.ledgerline.journal.ui.screens.calendar.JournalCalendar
 import com.ledgerline.journal.ui.theme.*
 import com.ledgerline.journal.domain.displaySymbol
 import com.ledgerline.journal.domain.pnl
@@ -22,6 +23,7 @@ import com.ledgerline.journal.util.TimeUtils
 fun TradeListScreen(viewModel: TradesViewModel, onOpenTrade: (String) -> Unit, onNewTrade: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var cardView by remember { mutableStateOf(false) }
+    var calendarView by remember { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 100.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Eyebrow("YOUR RECORD", color = Signal); Text("The journal", style = MaterialTheme.typography.headlineMedium); Text("${state.shown} of ${state.total} trades", color = TextSecondary) }
         item { LedgerTextField(state.filters.query, viewModel::setQuery, "Search trades", placeholder = "Symbol, strategy, notes…") }
@@ -34,15 +36,17 @@ fun TradeListScreen(viewModel: TradesViewModel, onOpenTrade: (String) -> Unit, o
             }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                LedgerFilterChip(!cardView, "List view", { cardView = false })
-                LedgerFilterChip(cardView, "Card view", { cardView = true })
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LedgerFilterChip(!calendarView && !cardView, "List", { calendarView = false; cardView = false })
+                LedgerFilterChip(!calendarView && cardView, "Cards", { calendarView = false; cardView = true })
+                LedgerFilterChip(calendarView, "Calendar", { calendarView = true })
                 TextButton(onClick = onNewTrade) { Text("+ Add trade") }
             }
         }
         if (state.loading) item { CircularProgressIndicator() }
-        if (!state.loading && state.shown == 0) item { LedgerCard { Text("Nothing here yet.", style = MaterialTheme.typography.titleMedium); Text("Add a trade or adjust your filters.", color = TextSecondary); TextButton(onClick = onNewTrade) { Text("New trade →") } } }
-        state.groups.forEach { group ->
+        if (!state.loading && calendarView) item { JournalCalendar(state.groups.flatMap { it.trades }, state.currency, state.hideAmounts, onOpenTrade) }
+        if (!calendarView && !state.loading && state.shown == 0) item { LedgerCard { Text("Nothing here yet.", style = MaterialTheme.typography.titleMedium); Text("Add a trade or adjust your filters.", color = TextSecondary); TextButton(onClick = onNewTrade) { Text("New trade →") } } }
+        if (!calendarView) state.groups.forEach { group ->
             item { Eyebrow(group.header) }
             items(group.trades, key = { it.id }) { trade ->
                 if (cardView) {
