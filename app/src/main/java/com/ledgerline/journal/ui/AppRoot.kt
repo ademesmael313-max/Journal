@@ -41,6 +41,7 @@ import com.ledgerline.journal.ui.screens.auth.FirebaseSetupScreen
 import com.ledgerline.journal.ui.screens.auth.SignInScreen
 import com.ledgerline.journal.ui.screens.home.HomeScreen
 import com.ledgerline.journal.ui.screens.home.HomeViewModel
+import com.ledgerline.journal.ui.screens.sessions.SessionTrackerScreen
 import com.ledgerline.journal.ui.screens.settings.SettingsScreen
 import com.ledgerline.journal.ui.screens.settings.SettingsViewModel
 import com.ledgerline.journal.ui.screens.trade.TradeDetailScreen
@@ -132,7 +133,12 @@ fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> 
                     onNewTrade = { navController.navigate(Routes.NEW_TRADE) },
                     onOpenJournal = { navController.navigateBottom(Routes.JOURNAL) },
                     onOpenAnalytics = { navController.navigateBottom(Routes.ANALYTICS) },
+                    onOpenSessions = { navController.navigate(Routes.SESSIONS) },
                 )
+            }
+
+            composable(Routes.SESSIONS) {
+                SessionTrackerScreen(onBack = { navController.popBackStack() })
             }
 
             composable(Routes.JOURNAL) {

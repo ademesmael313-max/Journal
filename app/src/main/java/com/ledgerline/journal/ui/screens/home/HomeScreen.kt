@@ -18,7 +18,7 @@ import com.ledgerline.journal.util.Format
 import com.ledgerline.journal.util.TimeUtils
 
 @Composable
-fun HomeScreen(viewModel: HomeViewModel, onOpenTrade: (String) -> Unit, onNewTrade: () -> Unit, onOpenJournal: () -> Unit, onOpenAnalytics: () -> Unit) {
+fun HomeScreen(viewModel: HomeViewModel, onOpenTrade: (String) -> Unit, onNewTrade: () -> Unit, onOpenJournal: () -> Unit, onOpenAnalytics: () -> Unit, onOpenSessions: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val stats = state.stats
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -26,6 +26,7 @@ fun HomeScreen(viewModel: HomeViewModel, onOpenTrade: (String) -> Unit, onNewTra
         Eyebrow("LEDGERLINE / DASHBOARD", color = Signal)
         Text("Dashboard", style = MaterialTheme.typography.headlineMedium)
         Text("Review your performance and trading process.", color = TextSecondary)
+        SecondaryButton("View market sessions", onOpenSessions)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DashboardPeriod.entries.forEach { period ->
                 LedgerFilterChip(state.period == period, period.label, { viewModel.setPeriod(period) })
