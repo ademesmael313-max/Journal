@@ -77,6 +77,7 @@ class TradeDetailViewModel(
                 exitPrice = null,
                 exitTime = null,
                 brokerNetPnl = null,
+                checklistCompleted = emptyList(),
                 entryTime = now,
                 notes = "",
                 createdAt = now,

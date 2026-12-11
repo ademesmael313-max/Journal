@@ -56,6 +56,7 @@ private fun JSONObject.toMap(): Map<String, Any?> = keys().asSequence().associat
     when (val value = get(key)) {
         JSONObject.NULL -> null
         is JSONArray -> (0 until value.length()).map { value.get(it) }
+        is JSONObject -> value.toMap()
         else -> value
     }
 }

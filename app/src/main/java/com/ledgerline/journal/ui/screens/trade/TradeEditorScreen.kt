@@ -49,6 +49,24 @@ fun TradeEditorScreen(viewModel: TradeEditorViewModel, onBack: () -> Unit, onSav
         }
         Eyebrow("02 / THE PROCESS", color = Signal)
         LedgerTextField(f.strategy, { v -> viewModel.update { it.copy(strategy = v) } }, "Strategy")
+        if (state.profile.playbook.isNotEmpty()) {
+            var model by remember { mutableStateOf<String?>(null) }
+            OptionPicker("Playbook model", state.profile.playbook.keys.sorted(), model, { it }, { model = it }, allowClear = true)
+            SecondaryButton("Apply model to trade", {
+                val name = model ?: return@SecondaryButton
+                val rules = state.profile.playbook[name].orEmpty().lines().map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+                viewModel.update { it.copy(strategy = name, checklistStrategy = name, checklistRules = rules, checklistCompleted = emptyList()) }
+            }, enabled = model != null)
+            Text("Applying a model replaces this trade’s checklist.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+        }
+        if (f.checklistRules.isNotEmpty()) {
+            Text("Checklist · ${f.checklistStrategy}", style = MaterialTheme.typography.titleMedium)
+            f.checklistRules.forEach { rule ->
+                SwitchRow(rule, rule in f.checklistCompleted, { checked ->
+                    viewModel.update { form -> form.copy(checklistCompleted = if (checked) (form.checklistCompleted + rule).distinct() else form.checklistCompleted - rule) }
+                })
+            }
+        }
         LedgerTextField(f.setup, { v -> viewModel.update { it.copy(setup = v) } }, "Setup")
         OptionPicker("Session", TradeSession.entries, f.session, { it.label }, { v -> v?.let { viewModel.update { form -> form.copy(session = it) } } }, allowClear = false)
         OptionPicker("Emotion", Emotion.entries, f.emotion, { "${it.emoji} ${it.label}" }, { v -> viewModel.update { it.copy(emotion = v) } })

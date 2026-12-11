@@ -50,6 +50,29 @@ fun SettingsScreen(viewModel: SettingsViewModel, guest: Boolean = false, onSigne
         OptionPicker("Currency", UserProfile.CURRENCIES, state.draft.currency, { it }, { v -> v?.let { viewModel.updateProfile { p -> p.copy(currency = it) } } }, allowClear = false)
         SwitchRow("Hide amounts", state.draft.hideAmounts, { v -> viewModel.updateProfile { it.copy(hideAmounts = v) } })
         PrimaryButton("Save preferences", viewModel::saveProfile, enabled = state.dirty && balance.toDoubleOrNull()?.let { it > 0 } == true && risk.toDoubleOrNull()?.let { it > 0 && it <= 100 } == true, loading = state.saving)
+        Text("Trading playbook", style = MaterialTheme.typography.titleLarge)
+        Text("Create a model and list its rules, one per line. Apply it from the trade editor. Press Save preferences to keep changes.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+        var modelName by remember { mutableStateOf("") }
+        var modelRules by remember { mutableStateOf("") }
+        LedgerTextField(modelName, { modelName = it.take(80) }, "Model name")
+        LedgerTextField(modelRules, { modelRules = it.take(4000) }, "Rules, one per line", singleLine = false, minLines = 3)
+        val validRules = modelRules.lines().map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        SecondaryButton("Add or update model", {
+            val name = modelName.trim()
+            viewModel.updateProfile { p -> p.copy(playbook = p.playbook + (name to validRules.joinToString("\n"))) }
+            modelName = ""; modelRules = ""
+        }, enabled = modelName.isNotBlank() && validRules.isNotEmpty() && validRules.size <= 30)
+        state.draft.playbook.toSortedMap().forEach { (name, rules) ->
+            LedgerCard {
+                Text(name, style = MaterialTheme.typography.titleMedium)
+                Text("${rules.lines().count { it.isNotBlank() }} rules", color = TextSecondary)
+                Row {
+                    TextButton(onClick = { modelName = name; modelRules = rules }) { Text("Edit") }
+                    TextButton(onClick = { viewModel.updateProfile { p -> p.copy(playbook = p.playbook - name) } }) { Text("Remove") }
+                }
+            }
+        }
+        PrimaryButton("Save playbook changes", viewModel::saveProfile, enabled = state.dirty, loading = state.saving)
         Text("Journal tools", style = MaterialTheme.typography.titleLarge)
         Text("Economic calendar", style = MaterialTheme.typography.titleMedium)
         Text("Check upcoming events on Forex Factory. Opens an external website.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)

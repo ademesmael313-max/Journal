@@ -71,6 +71,9 @@ fun Trade.toDocument(): Map<String, Any> = buildMap {
     put("entryTime", entryTime)
     put("session", session.name)
     put("strategy", strategy)
+    put("checklistStrategy", checklistStrategy)
+    put("checklistRules", checklistRules)
+    put("checklistCompleted", checklistCompleted)
     put("setup", setup)
     put("tags", tags)
     put("mistakes", mistakes.map { it.name })
@@ -104,6 +107,9 @@ fun tradeFromDocument(id: String, data: Map<String, Any?>): Trade = Trade(
     exitTime = data.longOrNull("exitTime"),
     session = data.enumOrDefault("session", TradeSession.NEW_YORK),
     strategy = data.str("strategy"),
+    checklistStrategy = data.str("checklistStrategy"),
+    checklistRules = data.strList("checklistRules"),
+    checklistCompleted = data.strList("checklistCompleted"),
     setup = data.str("setup"),
     tags = data.strList("tags"),
     emotion = data.enumOrNull<Emotion>("emotion"),
@@ -131,6 +137,7 @@ fun UserProfile.toDocument(): Map<String, Any> = buildMap {
     put("defaultSymbol", defaultSymbol)
     put("defaultAssetClass", defaultAssetClass.name)
     put("strategies", strategies)
+    put("playbook", playbook)
     put("setups", setups)
     put("hideAmounts", hideAmounts)
     put("createdAt", createdAt)
@@ -149,6 +156,7 @@ fun profileFromDocument(data: Map<String, Any?>): UserProfile = UserProfile(
     defaultSymbol = data.str("defaultSymbol"),
     defaultAssetClass = data.enumOrDefault("defaultAssetClass", AssetClass.CRYPTO),
     strategies = data.strList("strategies").ifEmpty { UserProfile.DEFAULT_STRATEGIES },
+    playbook = (data["playbook"] as? Map<*, *>)?.entries?.mapNotNull { (k, v) -> if (k is String && v is String) k to v else null }?.toMap() ?: emptyMap(),
     setups = data.strList("setups").ifEmpty { UserProfile.DEFAULT_SETUPS },
     hideAmounts = data.bool("hideAmounts", false),
     createdAt = data.long("createdAt"),
