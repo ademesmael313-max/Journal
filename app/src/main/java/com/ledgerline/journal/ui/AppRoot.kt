@@ -42,6 +42,7 @@ import com.ledgerline.journal.ui.screens.auth.SignInScreen
 import com.ledgerline.journal.ui.screens.home.HomeScreen
 import com.ledgerline.journal.ui.screens.home.HomeViewModel
 import com.ledgerline.journal.ui.screens.sessions.SessionTrackerScreen
+import com.ledgerline.journal.ui.screens.risk.RiskCalculatorScreen
 import com.ledgerline.journal.ui.screens.settings.SettingsScreen
 import com.ledgerline.journal.ui.screens.settings.SettingsViewModel
 import com.ledgerline.journal.ui.screens.trade.TradeDetailScreen
@@ -134,7 +135,12 @@ fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> 
                     onOpenJournal = { navController.navigateBottom(Routes.JOURNAL) },
                     onOpenAnalytics = { navController.navigateBottom(Routes.ANALYTICS) },
                     onOpenSessions = { navController.navigate(Routes.SESSIONS) },
+                    onOpenRisk = { navController.navigate(Routes.RISK) },
                 )
+            }
+
+            composable(Routes.RISK) {
+                RiskCalculatorScreen(onBack = { navController.popBackStack() })
             }
 
             composable(Routes.SESSIONS) {

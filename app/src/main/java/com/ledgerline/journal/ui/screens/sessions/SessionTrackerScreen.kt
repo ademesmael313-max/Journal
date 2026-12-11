@@ -1,6 +1,12 @@
 package com.ledgerline.journal.ui.screens.sessions
 
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -30,7 +36,9 @@ fun SessionTrackerScreen(onBack: () -> Unit) {
         Text("Session tracker", style = MaterialTheme.typography.headlineMedium)
         Text(now.atZone(zone).format(timeFormat), style = MaterialTheme.typography.titleLarge)
         Text("Device time zone: ${zone.id}", color = TextSecondary)
-        sessionStatuses(now).forEach { status ->
+        val statuses = sessionStatuses(now)
+        SessionDial(now, statuses.count { it.active && it.name != "London + New York" })
+        statuses.forEach { status ->
             val boundary = if (status.active) status.window.end else status.window.start
             val seconds = Duration.between(now, boundary).seconds.coerceAtLeast(0)
             LedgerCard {
@@ -46,6 +54,33 @@ fun SessionTrackerScreen(onBack: () -> Unit) {
         }
         Text("Indicative forex session hours, Monday–Friday in each market's local time. Daylight saving is applied; holidays and broker-specific hours are not included.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun SessionDial(now: Instant, activeCount: Int) {
+    val transition = rememberInfiniteTransition(label = "session pulse")
+    val pulse by transition.animateFloat(
+        initialValue = 0.45f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "pulse",
+    )
+    val local = now.atZone(ZoneId.systemDefault())
+    val progress = (local.hour * 3600 + local.minute * 60 + local.second) / 86400f
+    Box(Modifier.fillMaxWidth().height(210.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(190.dp)) {
+            val stroke = 11.dp.toPx()
+            drawCircle(SurfaceHighest, style = Stroke(stroke))
+            drawArc(Signal.copy(alpha = 0.4f + pulse * 0.6f), -90f, progress * 360f, false, style = Stroke(stroke, cap = StrokeCap.Round))
+            drawCircle(SignalSoft.copy(alpha = 0.12f * pulse), radius = size.minDimension * .37f)
+            val angle = Math.toRadians((progress * 360 - 90).toDouble())
+            val radius = size.minDimension / 2f
+            drawCircle(SignalSoft, radius = 5.dp.toPx(), center = Offset(center.x + radius * kotlin.math.cos(angle).toFloat(), center.y + radius * kotlin.math.sin(angle).toFloat()))
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(local.format(DateTimeFormatter.ofPattern("HH:mm:ss")), style = MaterialTheme.typography.headlineSmall)
+            Text("$activeCount sessions open", color = if (activeCount > 0) Profit else TextSecondary, style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
 
