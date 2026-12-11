@@ -8,6 +8,17 @@ enum class Side(val label: String) {
     val isLong: Boolean get() = this == LONG
 }
 
+/** The shape of the market when the trade was taken. Optional, so old trades keep loading. */
+enum class MarketCondition(val label: String) {
+    TRENDING("Trending"),
+    RANGING("Ranging"),
+    CHOPPY("Choppy");
+
+    companion object {
+        val all: List<MarketCondition> = entries
+    }
+}
+
 /** What is being traded — drives the icon/tint used in lists. */
 enum class AssetClass(val label: String, val tintHex: Long) {
     CRYPTO("Crypto", 0xFFF7931A),

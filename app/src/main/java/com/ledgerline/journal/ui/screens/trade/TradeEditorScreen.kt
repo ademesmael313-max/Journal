@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ledgerline.journal.data.model.AssetClass
 import com.ledgerline.journal.data.model.Emotion
+import com.ledgerline.journal.data.model.MarketCondition
 import com.ledgerline.journal.data.model.Mistake
 import com.ledgerline.journal.data.model.Side
 import com.ledgerline.journal.data.model.TradeSession
@@ -314,6 +315,46 @@ fun TradeEditorContent(
             )
         }
 
+        FormSection(step = "04", title = "Context & review", modifier = Modifier.staggerIn(4)) {
+            OptionPicker(
+                label = "Market condition",
+                options = MarketCondition.all,
+                selected = f.marketCondition,
+                display = { it.label },
+                onSelect = { v -> onUpdate { it.copy(marketCondition = v) } },
+            )
+            OptionPicker(
+                label = "Focus level",
+                options = (1..10).toList(),
+                selected = f.focusLevel.takeIf { it in 1..10 },
+                display = { "$it / 10" },
+                onSelect = { v -> onUpdate { it.copy(focusLevel = v ?: 0) } },
+            )
+            NumberField(
+                value = f.sleepHours,
+                onValueChange = { v -> onUpdate { it.copy(sleepHours = v) } },
+                label = "Sleep before the session",
+                placeholder = "Optional",
+                suffix = "h",
+            )
+            LedgerTextField(
+                value = f.wentWell,
+                onValueChange = { v -> onUpdate { it.copy(wentWell = v) } },
+                label = "What went well",
+                singleLine = false,
+                minLines = 3,
+                placeholder = "Optional",
+            )
+            LedgerTextField(
+                value = f.wentWrong,
+                onValueChange = { v -> onUpdate { it.copy(wentWrong = v) } },
+                label = "What went wrong",
+                singleLine = false,
+                minLines = 3,
+                placeholder = "Optional",
+            )
+        }
+
         state.errors["save"]?.let { message ->
             Text(
                 message,
@@ -326,7 +367,7 @@ fun TradeEditorContent(
         PrimaryButton(
             "Save trade",
             onSave,
-            modifier = Modifier.staggerIn(4),
+            modifier = Modifier.staggerIn(5),
             loading = state.saving,
         )
 

@@ -3,6 +3,7 @@ package com.ledgerline.journal.ui.screens.trade
 import androidx.lifecycle.viewModelScope
 import com.ledgerline.journal.data.model.AssetClass
 import com.ledgerline.journal.data.model.Emotion
+import com.ledgerline.journal.data.model.MarketCondition
 import com.ledgerline.journal.data.model.Mistake
 import com.ledgerline.journal.data.model.Side
 import com.ledgerline.journal.data.model.Trade
@@ -49,11 +50,16 @@ data class TradeForm(
     val session: TradeSession = TradeSession.NEW_YORK,
     val strategy: String = "",
     val setup: String = "",
+    val marketCondition: MarketCondition? = null,
     val tags: List<String> = emptyList(),
     val emotion: Emotion? = null,
+    val focusLevel: Int = 0,
+    val sleepHours: String = "",
     val mistakes: Set<Mistake> = emptySet(),
     val followedPlan: Boolean = true,
     val rating: Int = 3,
+    val wentWell: String = "",
+    val wentWrong: String = "",
     val notes: String = "",
     val isClosed: Boolean = false,
 ) {
@@ -262,11 +268,16 @@ class TradeEditorViewModel(
             session = form.session,
             strategy = form.strategy,
             setup = form.setup,
+            marketCondition = form.marketCondition,
             tags = form.tags,
             emotion = form.emotion,
+            focusLevel = form.focusLevel.coerceIn(0, 10),
+            sleepHours = form.sleepHours.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 } ?: 0.0,
             mistakes = form.mistakes.toList(),
             followedPlan = form.followedPlan,
             rating = form.rating.coerceIn(1, 5),
+            wentWell = form.wentWell.trim(),
+            wentWrong = form.wentWrong.trim(),
             notes = form.notes.trim(),
             createdAt = _uiState.value.existing?.createdAt ?: now,
             updatedAt = now,
@@ -303,11 +314,16 @@ class TradeEditorViewModel(
         session = t.session,
         strategy = t.strategy,
         setup = t.setup,
+        marketCondition = t.marketCondition,
         tags = t.tags,
         emotion = t.emotion,
+        focusLevel = t.focusLevel,
+        sleepHours = qtyText(t.sleepHours),
         mistakes = t.mistakes.toSet(),
         followedPlan = t.followedPlan,
         rating = t.rating,
+        wentWell = t.wentWell,
+        wentWrong = t.wentWrong,
         notes = t.notes,
         isClosed = t.isClosed,
     )

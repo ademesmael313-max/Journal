@@ -72,14 +72,19 @@ fun Trade.toDocument(): Map<String, Any> = buildMap {
     put("session", session.name)
     put("strategy", strategy)
     put("setup", setup)
+    put("focusLevel", focusLevel)
+    put("sleepHours", sleepHours)
     put("tags", tags)
     put("mistakes", mistakes.map { it.name })
     put("followedPlan", followedPlan)
     put("rating", rating)
     put("notes", notes)
+    put("wentWell", wentWell)
+    put("wentWrong", wentWrong)
     put("createdAt", createdAt)
     put("updatedAt", updatedAt)
     exitPrice?.let { put("exitPrice", it) }
+    marketCondition?.let { put("marketCondition", it.name) }
     stopLoss?.let { put("stopLoss", it) }
     takeProfit?.let { put("takeProfit", it) }
     exitTime?.let { put("exitTime", it) }
@@ -103,11 +108,16 @@ fun tradeFromDocument(id: String, data: Map<String, Any?>): Trade = Trade(
     session = data.enumOrDefault("session", TradeSession.NEW_YORK),
     strategy = data.str("strategy"),
     setup = data.str("setup"),
+    marketCondition = data.enumOrNull<MarketCondition>("marketCondition"),
     tags = data.strList("tags"),
     emotion = data.enumOrNull<Emotion>("emotion"),
+    focusLevel = data.int("focusLevel", 0).coerceIn(0, 10),
+    sleepHours = data.num("sleepHours").coerceAtLeast(0.0),
     mistakes = data.enumList<Mistake>("mistakes"),
     followedPlan = data.bool("followedPlan", true),
     rating = data.int("rating", 3).coerceIn(1, 5),
+    wentWell = data.str("wentWell"),
+    wentWrong = data.str("wentWrong"),
     notes = data.str("notes"),
     createdAt = data.long("createdAt"),
     updatedAt = data.long("updatedAt"),
