@@ -140,7 +140,9 @@ fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> 
             }
 
             composable(Routes.RISK) {
-                RiskCalculatorScreen(onBack = { navController.popBackStack() })
+                val vm: HomeViewModel = viewModel(factory = remember(container) { JournalViewModelFactory(container, guest = guest) })
+                val profile by vm.profile.collectAsStateWithLifecycle()
+                RiskCalculatorScreen(onBack = { navController.popBackStack() }, warningPercent = profile?.riskPercent)
             }
 
             composable(Routes.SESSIONS) {

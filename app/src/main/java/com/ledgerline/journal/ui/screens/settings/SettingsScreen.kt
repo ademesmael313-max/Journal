@@ -74,6 +74,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, guest: Boolean = false, onSigne
     }
     var balance by remember(state.profile.startingBalance) { mutableStateOf(state.profile.startingBalance.toString()) }
     var risk by remember(state.profile.riskPercent) { mutableStateOf(state.profile.riskPercent.toString()) }
+    var dailyLimit by remember(state.profile.dailyLossLimit) { mutableStateOf(state.profile.dailyLossLimit.toString()) }
     state.message?.let { msg -> LaunchedEffect(msg) { Toast.makeText(context, msg, Toast.LENGTH_LONG).show(); viewModel.dismissMessage() } }
     if (confirmDelete) ConfirmDialog("Delete all trades?", "All ${state.tradeCount} trades will be permanently removed from your account.", "Delete all", { confirmDelete = false; viewModel.deleteAllTrades() }, { confirmDelete = false }, destructive = true)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -83,9 +84,11 @@ fun SettingsScreen(viewModel: SettingsViewModel, guest: Boolean = false, onSigne
         Text("Account preferences", style = MaterialTheme.typography.titleLarge)
         NumberField(balance, { v -> balance = v; v.toDoubleOrNull()?.takeIf { it > 0 }?.let { n -> viewModel.updateProfile { it.copy(startingBalance = n) } } }, "Starting balance")
         NumberField(risk, { v -> risk = v; v.toDoubleOrNull()?.takeIf { it > 0 && it <= 100 }?.let { n -> viewModel.updateProfile { it.copy(riskPercent = n) } } }, "Risk per trade (%)")
+        NumberField(dailyLimit, { v -> dailyLimit = v; v.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 }?.let { n -> viewModel.updateProfile { it.copy(dailyLossLimit = n) } } }, "Daily net loss warning", supportingText = "Account currency · enter 0 to turn off")
+        Text("Risk per trade is also your calculator warning threshold. These are personal alerts, not broker limits.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
         OptionPicker("Currency", UserProfile.CURRENCIES, state.draft.currency, { it }, { v -> v?.let { viewModel.updateProfile { p -> p.copy(currency = it) } } }, allowClear = false)
         SwitchRow("Hide amounts", state.draft.hideAmounts, { v -> viewModel.updateProfile { it.copy(hideAmounts = v) } })
-        PrimaryButton("Save preferences", viewModel::saveProfile, enabled = state.dirty && balance.toDoubleOrNull()?.let { it > 0 } == true && risk.toDoubleOrNull()?.let { it > 0 && it <= 100 } == true, loading = state.saving)
+        PrimaryButton("Save preferences", viewModel::saveProfile, enabled = state.dirty && balance.toDoubleOrNull()?.let { it > 0 } == true && risk.toDoubleOrNull()?.let { it > 0 && it <= 100 } == true && dailyLimit.toDoubleOrNull()?.let { it.isFinite() && it >= 0 } == true, loading = state.saving)
         Text("Trading playbook", style = MaterialTheme.typography.titleLarge)
         Text("Create a model and list its rules, one per line. Apply it from the trade editor. Press Save preferences to keep changes.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
         var modelName by remember { mutableStateOf("") }

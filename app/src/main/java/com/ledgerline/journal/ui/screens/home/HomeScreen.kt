@@ -1,5 +1,8 @@
 package com.ledgerline.journal.ui.screens.home
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -28,6 +31,7 @@ fun HomeScreen(viewModel: HomeViewModel, onOpenTrade: (String) -> Unit, onNewTra
         Text("Review your performance and trading process.", color = TextSecondary)
         SecondaryButton("View market sessions", onOpenSessions)
         SecondaryButton("Risk calculator", onOpenRisk)
+        if (!state.loading) DailyRiskCard(state.dailyRisk, state.currency, state.hideAmounts)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DashboardPeriod.entries.forEach { period ->
                 LedgerFilterChip(state.period == period, period.label, { viewModel.setPeriod(period) })
@@ -88,5 +92,33 @@ fun TradeRow(trade: Trade, currency: String, hide: Boolean, onClick: () -> Unit)
                 Text(trade.strategy.ifBlank { trade.assetClass.label }, color = TextMuted, style = MaterialTheme.typography.labelSmall)
             }
         }
+    }
+}
+
+@Composable
+private fun DailyRiskCard(risk: DailyRisk, currency: String, hide: Boolean) {
+    val levelColor by animateColorAsState(
+        targetValue = when (risk.level) { DailyRiskLevel.REACHED -> Loss; DailyRiskLevel.NEAR -> Amber; DailyRiskLevel.NORMAL -> Profit; DailyRiskLevel.DISABLED -> TextMuted },
+        animationSpec = tween(500), label = "risk color",
+    )
+    val target = if (risk.limit > 0.0 && risk.limit.isFinite()) (risk.loss / risk.limit).coerceIn(0.0, 1.0).toFloat() else 0f
+    val progress by animateFloatAsState(targetValue = target, animationSpec = tween(700), label = "risk progress")
+    LedgerCard {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Eyebrow("DAILY RISK")
+            Text(when (risk.level) { DailyRiskLevel.DISABLED -> "OFF"; DailyRiskLevel.NORMAL -> "WITHIN LIMIT"; DailyRiskLevel.NEAR -> "NEAR LIMIT"; DailyRiskLevel.REACHED -> "LIMIT REACHED" }, color = levelColor, style = MaterialTheme.typography.labelMedium)
+        }
+        Spacer(Modifier.height(10.dp))
+        if (risk.level == DailyRiskLevel.DISABLED) {
+            Text("Set a daily loss warning in Settings.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+        } else {
+            Text(if (hide) "•••• / ••••" else "${Format.money(risk.loss, currency)} / ${Format.money(risk.limit, currency)}", style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.height(10.dp))
+            LinearProgressIndicator(progress = progress, modifier = Modifier.fillMaxWidth().height(6.dp), color = levelColor, trackColor = SurfaceHighest)
+            Spacer(Modifier.height(8.dp))
+            Text("Today’s net realized loss · device time zone", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+        }
+        Spacer(Modifier.height(6.dp))
+        Text("Journal estimate only; excludes open P&L and broker-specific rules.", color = TextMuted, style = MaterialTheme.typography.bodySmall)
     }
 }
