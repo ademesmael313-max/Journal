@@ -41,6 +41,12 @@ data class JournalStats(
     val profitFactor: Double? = null,
     val avgWin: Double = 0.0,
     val avgLoss: Double = 0.0,
+    /** Average result of one trade: (win rate × avg win) − (loss rate × avg loss). */
+    val expectancy: Double = 0.0,
+    /** Largest peak-to-trough fall of the equity curve, as a positive amount. */
+    val maxDrawdown: Double = 0.0,
+    /** The same fall as a percentage of the peak it fell from. */
+    val maxDrawdownPercent: Double = 0.0,
     val bestTrade: Trade? = null,
     val worstTrade: Trade? = null,
     val totalFees: Double = 0.0,
@@ -67,6 +73,8 @@ data class JournalStats(
     val byTimeframe: List<Bucket> = emptyList(),
     val byEmotion: List<Bucket> = emptyList(),
     val byWeekday: List<Bucket> = emptyList(),
+    val byFocus: List<Bucket> = emptyList(),
+    val bySleep: List<Bucket> = emptyList(),
 ) {
     val isEmpty: Boolean get() = closedTrades == 0 && openTrades == 0
 
@@ -164,6 +172,26 @@ fun computeStats(
 
     val holds = closed.mapNotNull { it.holdMillis }
 
+    val expectancy = if (closed.isEmpty()) 0.0 else {
+        val rate = wins.toDouble() / closed.size
+        val avgW = if (winTrades.isEmpty()) 0.0 else grossProfit / winTrades.size
+        val avgL = if (lossTrades.isEmpty()) 0.0 else grossLoss / lossTrades.size
+        rate * avgW - (1.0 - rate) * avgL
+    }
+
+    // Largest fall from a running peak of the equity curve.
+    var peak = Double.NEGATIVE_INFINITY
+    var maxDrawdown = 0.0
+    var maxDrawdownPercent = 0.0
+    for (point in curve) {
+        if (point.equity > peak) peak = point.equity
+        val fall = peak - point.equity
+        if (fall > maxDrawdown) {
+            maxDrawdown = fall
+            maxDrawdownPercent = if (peak > 0.0) fall / peak * 100.0 else 0.0
+        }
+    }
+
     return JournalStats(
         allTrades = trades.size,
         closedTrades = closed.size,
@@ -178,6 +206,9 @@ fun computeStats(
         profitFactor = profitFactor,
         avgWin = if (winTrades.isEmpty()) 0.0 else grossProfit / winTrades.size,
         avgLoss = if (lossTrades.isEmpty()) 0.0 else grossLoss / lossTrades.size,
+        expectancy = expectancy,
+        maxDrawdown = maxDrawdown,
+        maxDrawdownPercent = maxDrawdownPercent,
         bestTrade = closed.maxByOrNull { it.pnl },
         worstTrade = closed.minByOrNull { it.pnl },
         totalFees = totalFees,
@@ -206,6 +237,8 @@ fun computeStats(
         byWeekday = buckets(closed) {
             localDate(it).dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())
         },
+        byFocus = focusBuckets(closed),
+        bySleep = sleepBuckets(closed),
     )
 }
 
@@ -213,22 +246,47 @@ private fun buckets(trades: List<Trade>, key: (Trade) -> String?): List<Bucket> 
     trades
         .mapNotNull { t -> key(t)?.takeIf { it.isNotBlank() }?.let { it to t } }
         .groupBy({ it.first }, { it.second })
-        .map { (k, list) ->
-            val wins = list.count { it.result == Outcome.WIN }
-            val losses = list.count { it.result == Outcome.LOSS }
-            val pnl = list.sumOf { it.pnl }
-            val rs = list.mapNotNull { it.r }
-            Bucket(
-                key = k,
-                label = k,
-                trades = list.size,
-                wins = wins,
-                losses = losses,
-                pnl = pnl,
-                winRate = if (list.isEmpty()) 0f else wins.toFloat() / list.size,
-                avgR = rs.takeIf { it.isNotEmpty() }?.average(),
-                totalR = rs.sum(),
-                avgPnl = if (list.isEmpty()) 0.0 else pnl / list.size,
-            )
-        }
+        .map { (k, list) -> bucketOf(k, k, list) }
         .sortedByDescending { it.pnl }
+
+private fun bucketOf(key: String, label: String, list: List<Trade>): Bucket {
+    val wins = list.count { it.result == Outcome.WIN }
+    val losses = list.count { it.result == Outcome.LOSS }
+    val pnl = list.sumOf { it.pnl }
+    val rs = list.mapNotNull { it.r }
+    return Bucket(
+        key = key,
+        label = label,
+        trades = list.size,
+        wins = wins,
+        losses = losses,
+        pnl = pnl,
+        winRate = if (list.isEmpty()) 0f else wins.toFloat() / list.size,
+        avgR = rs.takeIf { it.isNotEmpty() }?.average(),
+        totalR = rs.sum(),
+        avgPnl = if (list.isEmpty()) 0.0 else pnl / list.size,
+    )
+}
+
+/** Focus bands, in a fixed order from scattered to locked in. */
+private fun focusBuckets(trades: List<Trade>): List<Bucket> =
+    listOf(
+        "Focus 1–4" to 1..4,
+        "Focus 5–7" to 5..7,
+        "Focus 8–10" to 8..10,
+    ).mapNotNull { (label, levels) ->
+        val list = trades.filter { it.focusLevel in levels }
+        if (list.isEmpty()) null else bucketOf(label, label, list)
+    }
+
+/** Sleep bands, in a fixed order from too little to well rested. */
+private fun sleepBuckets(trades: List<Trade>): List<Bucket> =
+    listOf<Pair<String, (Trade) -> Boolean>>(
+        "Under 6h" to { t -> t.sleepHours > 0.0 && t.sleepHours < 6.0 },
+        "6–7h" to { t -> t.sleepHours >= 6.0 && t.sleepHours < 7.0 },
+        "7–8h" to { t -> t.sleepHours >= 7.0 && t.sleepHours < 8.0 },
+        "8h+" to { t -> t.sleepHours >= 8.0 },
+    ).mapNotNull { (label, match) ->
+        val list = trades.filter(match)
+        if (list.isEmpty()) null else bucketOf(label, label, list)
+    }

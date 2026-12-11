@@ -13,10 +13,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ShowChart
+import androidx.compose.material.icons.automirrored.rounded.TrendingDown
+import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.LocalFireDepartment
@@ -41,6 +44,7 @@ import com.ledgerline.journal.ui.components.EquityCurve
 import com.ledgerline.journal.ui.components.InfoRow
 import com.ledgerline.journal.ui.components.LedgerCard
 import com.ledgerline.journal.ui.components.LedgerDivider
+import com.ledgerline.journal.ui.components.LedgerFilterChip
 import com.ledgerline.journal.ui.components.MetricTile
 import com.ledgerline.journal.ui.components.PnlBars
 import com.ledgerline.journal.ui.components.PrimaryButton
@@ -275,6 +279,26 @@ fun AnalyticsContent(state: AnalyticsUiState, onOpenJournal: () -> Unit) {
                 modifier = Modifier.weight(1f),
             )
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            MetricTile(
+                label = "Expectancy",
+                value = if (state.profile.hideAmounts) "••••" else Format.moneySigned(stats.expectancy, state.currency),
+                caption = "average per trade",
+                icon = Icons.Rounded.Calculate,
+                tint = SignalSoft,
+                valueColor = pnlColor(stats.expectancy),
+                modifier = Modifier.weight(1f),
+            )
+            MetricTile(
+                label = "Max drawdown",
+                value = if (state.profile.hideAmounts) "••••" else Format.money(stats.maxDrawdown, state.currency, 0),
+                caption = "${Format.percent(stats.maxDrawdownPercent)} of peak",
+                icon = Icons.AutoMirrored.Rounded.TrendingDown,
+                tint = Loss,
+                valueColor = Loss,
+                modifier = Modifier.weight(1f),
+            )
+        }
 
         if (stats.byStrategy.isNotEmpty()) {
             ChartFrame(
@@ -311,6 +335,8 @@ fun AnalyticsContent(state: AnalyticsUiState, onOpenJournal: () -> Unit) {
             BehaviourDimension("Weekday", stats.byWeekday),
             BehaviourDimension("Setup", stats.bySetup),
             BehaviourDimension("Timeframe", stats.byTimeframe),
+            BehaviourDimension("Focus", stats.byFocus),
+            BehaviourDimension("Sleep", stats.bySleep),
         ).filter { it.buckets.isNotEmpty() }
         if (dimensions.isNotEmpty()) {
             var chosen by remember { mutableStateOf<String?>(null) }
@@ -321,13 +347,20 @@ fun AnalyticsContent(state: AnalyticsUiState, onOpenJournal: () -> Unit) {
                 modifier = Modifier.staggerIn(6),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    SegmentedControl(
-                        options = dimensions,
-                        selected = dimension,
-                        label = { it.label },
-                        onSelect = { chosen = it.label },
-                        height = 38.dp,
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        dimensions.forEach { item ->
+                            LedgerFilterChip(
+                                selected = item.label == dimension.label,
+                                label = item.label,
+                                onClick = { chosen = item.label },
+                            )
+                        }
+                    }
                     val maxAbs = dimension.buckets.maxOf { abs(it.pnl) }.coerceAtLeast(1.0)
                     dimension.buckets.take(5).forEach { bucket ->
                         BucketBar(bucket, maxAbs, state.currency, state.profile.hideAmounts)
