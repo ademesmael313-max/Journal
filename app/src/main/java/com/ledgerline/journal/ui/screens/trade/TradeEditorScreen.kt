@@ -43,7 +43,9 @@ fun TradeEditorScreen(viewModel: TradeEditorViewModel, onBack: () -> Unit, onSav
             NumberField(f.exitPrice, { v -> viewModel.update { it.copy(exitPrice = v) } }, "Exit price", isError = state.errors.containsKey("exitPrice"), supportingText = state.errors["exitPrice"])
             DateTimeField("Exit time", f.exitTime, { it?.let(viewModel::setExitTime) }, isError = state.errors.containsKey("exitTime"))
             state.errors["exitTime"]?.let { Text(it, color = Loss) }
-            Text("Net P&L  ${Format.moneySigned(f.riskPlan(state.profile).pnl, state.currency)}", color = pnlColor(f.riskPlan(state.profile).pnl))
+            val shownPnl = state.existing?.brokerNetPnl ?: f.riskPlan(state.profile).pnl
+            Text("Net P&L  ${Format.moneySigned(shownPnl, state.currency)}", color = pnlColor(shownPnl))
+            if (state.existing?.brokerNetPnl != null) Text("Broker-reported P&L; execution details cannot be edited.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
         }
         Eyebrow("02 / THE PROCESS", color = Signal)
         LedgerTextField(f.strategy, { v -> viewModel.update { it.copy(strategy = v) } }, "Strategy")
@@ -59,13 +61,20 @@ fun TradeEditorScreen(viewModel: TradeEditorViewModel, onBack: () -> Unit, onSav
         TagEditor(f.tags, viewModel::addTag, viewModel::removeTag)
         LedgerTextField(f.notes, { v -> viewModel.update { it.copy(notes = v) } }, "Notes", singleLine = false, minLines = 4, placeholder = "What did you learn?")
         val screenshotPicker = androidx.activity.compose.rememberLauncherForActivityResult(
-            androidx.activity.result.contract.ActivityResultContracts.GetContent()
+            androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
         ) { uri ->
-            uri?.let { viewModel.update { form -> form.copy(screenshotUri = it.toString()) } }
+            if (uri != null) {
+                val saved = runCatching {
+                    context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    context.contentResolver.openInputStream(uri)?.use { } ?: error("Could not open image")
+                }
+                saved.onSuccess { viewModel.update { form -> form.copy(screenshotUri = uri.toString()) } }
+                    .onFailure { Toast.makeText(context, "Could not attach this image. Please choose another.", Toast.LENGTH_LONG).show() }
+            }
         }
         SecondaryButton(
             text = if (f.screenshotUri.isNullOrBlank()) "Add screenshot" else "Change screenshot",
-            onClick = { screenshotPicker.launch("image/*") },
+            onClick = { screenshotPicker.launch(arrayOf("image/*")) },
         )
         if (!f.screenshotUri.isNullOrBlank()) {
             Text(
@@ -73,6 +82,8 @@ fun TradeEditorScreen(viewModel: TradeEditorViewModel, onBack: () -> Unit, onSav
                 style = MaterialTheme.typography.bodySmall,
                 color = com.ledgerline.journal.ui.theme.Profit,
             )
+            ScreenshotPreview(f.screenshotUri)
+            Text("Image access is stored on this device only; it is not included in backups.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
             SecondaryButton(
                 text = "Remove screenshot",
                 onClick = { viewModel.update { form -> form.copy(screenshotUri = null) } },

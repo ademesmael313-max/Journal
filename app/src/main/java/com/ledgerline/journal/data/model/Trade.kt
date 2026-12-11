@@ -31,6 +31,8 @@ data class Trade(
     val rating: Int = 3,
     val notes: String = "",
     val screenshotUri: String? = null,
+    /** Broker-reported net result in account currency, when imported. */
+    val brokerNetPnl: Double? = null,
     val createdAt: Long = 0L,
     val updatedAt: Long = 0L,
 ) {

@@ -213,6 +213,10 @@ class TradeEditorViewModel(
     }
 
     private fun validate(form: TradeForm): Map<String, String> = buildMap {
+        val original = _uiState.value.existing
+        if (original?.brokerNetPnl != null && (form.symbol.trim().uppercase() != original.symbol.trim().uppercase() || form.side != original.side || form.qty != original.quantity || form.entry != original.entryPrice || form.exit != original.exitPrice || form.fee != original.fees || form.entryTime != original.entryTime || form.exitTime != original.exitTime)) {
+            put("save", "Broker-reported trades cannot have execution details changed. You can edit journal notes and tags.")
+        }
         if (form.symbol.isBlank()) put("symbol", "Add the instrument you traded")
         val entry = form.entry
         if (entry == null || !entry.isFinite() || entry <= 0.0) put("entryPrice", "Entry price must be above zero")
@@ -270,6 +274,7 @@ class TradeEditorViewModel(
             rating = form.rating.coerceIn(1, 5),
             notes = form.notes.trim(),
             screenshotUri = form.screenshotUri,
+            brokerNetPnl = _uiState.value.existing?.brokerNetPnl,
             createdAt = _uiState.value.existing?.createdAt ?: now,
             updatedAt = now,
         )

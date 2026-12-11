@@ -79,6 +79,8 @@ fun Trade.toDocument(): Map<String, Any> = buildMap {
     put("notes", notes)
     put("createdAt", createdAt)
     put("updatedAt", updatedAt)
+    screenshotUri?.let { put("screenshotUri", it) }
+    brokerNetPnl?.let { put("brokerNetPnl", it) }
     exitPrice?.let { put("exitPrice", it) }
     stopLoss?.let { put("stopLoss", it) }
     takeProfit?.let { put("takeProfit", it) }
@@ -109,6 +111,8 @@ fun tradeFromDocument(id: String, data: Map<String, Any?>): Trade = Trade(
     followedPlan = data.bool("followedPlan", true),
     rating = data.int("rating", 3).coerceIn(1, 5),
     notes = data.str("notes"),
+    screenshotUri = data.str("screenshotUri").ifBlank { null },
+    brokerNetPnl = data.numOrNull("brokerNetPnl"),
     createdAt = data.long("createdAt"),
     updatedAt = data.long("updatedAt"),
 )
