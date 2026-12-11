@@ -92,6 +92,19 @@ enum class Mistake(val label: String, val short: String) {
     }
 }
 
+/** Grade a trader gives their own day, A (best) to F (worst). */
+enum class DayGrade(val label: String) {
+    A("A"),
+    B("B"),
+    C("C"),
+    D("D"),
+    F("F");
+
+    companion object {
+        val all: List<DayGrade> = entries
+    }
+}
+
 /** Result of a closed trade. */
 enum class Outcome(val label: String) {
     WIN("Win"),

@@ -1,5 +1,6 @@
 package com.ledgerline.journal.domain
 
+import com.ledgerline.journal.data.model.Mistake
 import com.ledgerline.journal.data.model.Outcome
 import com.ledgerline.journal.data.model.Trade
 import java.time.Instant
@@ -75,6 +76,8 @@ data class JournalStats(
     val byWeekday: List<Bucket> = emptyList(),
     val byFocus: List<Bucket> = emptyList(),
     val bySleep: List<Bucket> = emptyList(),
+    /** Money per tagged mistake, worst first. A trade with two tags counts in both. */
+    val byMistake: List<Bucket> = emptyList(),
 ) {
     val isEmpty: Boolean get() = closedTrades == 0 && openTrades == 0
 
@@ -239,6 +242,7 @@ fun computeStats(
         },
         byFocus = focusBuckets(closed),
         bySleep = sleepBuckets(closed),
+        byMistake = mistakeBuckets(closed),
     )
 }
 
@@ -278,6 +282,13 @@ private fun focusBuckets(trades: List<Trade>): List<Bucket> =
         val list = trades.filter { it.focusLevel in levels }
         if (list.isEmpty()) null else bucketOf(label, label, list)
     }
+
+/** Total result per tagged mistake, biggest cost first. */
+private fun mistakeBuckets(trades: List<Trade>): List<Bucket> =
+    Mistake.all.mapNotNull { mistake ->
+        val list = trades.filter { mistake in it.mistakes }
+        if (list.isEmpty()) null else bucketOf(mistake.name, mistake.short, list)
+    }.sortedBy { it.pnl }
 
 /** Sleep bands, in a fixed order from too little to well rested. */
 private fun sleepBuckets(trades: List<Trade>): List<Bucket> =

@@ -5,6 +5,7 @@ import com.google.android.gms.auth.GoogleAuthUtil
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.ledgerline.journal.data.model.AssetClass
 import com.ledgerline.journal.data.model.Emotion
+import com.ledgerline.journal.data.model.MarketCondition
 import com.ledgerline.journal.data.model.Mistake
 import com.ledgerline.journal.data.model.Side
 import com.ledgerline.journal.data.model.Trade
@@ -198,6 +199,8 @@ class GoogleDriveSyncRepository(
             .put("strategies", JSONArray(profile.strategies))
             .put("setups", JSONArray(profile.setups))
             .put("hideAmounts", profile.hideAmounts)
+            .put("monthlyPnlGoal", profile.monthlyPnlGoal)
+            .put("winRateGoal", profile.winRateGoal)
             .put("updatedAt", profile.updatedAt)
 
         val tradesArray = JSONArray()
@@ -220,6 +223,11 @@ class GoogleDriveSyncRepository(
                     .put("session", t.session.name)
                     .put("strategy", t.strategy)
                     .put("setup", t.setup)
+                    .put("marketCondition", t.marketCondition?.name ?: JSONObject.NULL)
+                    .put("focusLevel", t.focusLevel)
+                    .put("sleepHours", t.sleepHours)
+                    .put("wentWell", t.wentWell)
+                    .put("wentWrong", t.wentWrong)
                     .put("tags", JSONArray(t.tags))
                     .put("emotion", t.emotion?.name ?: JSONObject.NULL)
                     .put("mistakes", JSONArray(t.mistakes.map { it.name }))
@@ -253,6 +261,8 @@ class GoogleDriveSyncRepository(
             strategies = strategies.ifEmpty { UserProfile.DEFAULT_STRATEGIES },
             setups = setups.ifEmpty { UserProfile.DEFAULT_SETUPS },
             hideAmounts = pObj.optBoolean("hideAmounts", false),
+            monthlyPnlGoal = pObj.optDouble("monthlyPnlGoal", 0.0).coerceAtLeast(0.0),
+            winRateGoal = pObj.optDouble("winRateGoal", 0.0).toFloat().coerceIn(0f, 100f),
             updatedAt = pObj.optLong("updatedAt", System.currentTimeMillis()),
         )
 
@@ -278,6 +288,12 @@ class GoogleDriveSyncRepository(
                         session = enumValueOrDefault(obj.optString("session"), TradeSession.NEW_YORK),
                         strategy = obj.optString("strategy", ""),
                         setup = obj.optString("setup", ""),
+                        marketCondition = obj.optString("marketCondition").takeIf { it.isNotBlank() && it != "null" }
+                            ?.let { runCatching { MarketCondition.valueOf(it) }.getOrNull() },
+                        focusLevel = obj.optInt("focusLevel", 0).coerceIn(0, 10),
+                        sleepHours = obj.optDouble("sleepHours", 0.0).coerceAtLeast(0.0),
+                        wentWell = obj.optString("wentWell", ""),
+                        wentWrong = obj.optString("wentWrong", ""),
                         tags = obj.optJSONArray("tags").toStringList(),
                         emotion = obj.optString("emotion").takeIf { it.isNotBlank() && it != "null" }
                             ?.let { runCatching { Emotion.valueOf(it) }.getOrNull() },

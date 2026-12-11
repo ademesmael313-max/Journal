@@ -369,6 +369,36 @@ fun AnalyticsContent(state: AnalyticsUiState, onOpenJournal: () -> Unit) {
             }
         }
 
+        if (stats.byMistake.isNotEmpty()) {
+            ChartFrame(
+                title = "Cost of mistakes",
+                subtitle = "What each tagged habit took from you",
+                modifier = Modifier.staggerIn(7),
+            ) {
+                val worst = stats.byMistake.firstOrNull()
+                if (worst != null && worst.pnl < 0) {
+                    Text(
+                        "${worst.label} trades cost you ${Format.money(abs(worst.pnl), state.currency, 0)}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextSecondary,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                }
+                val maxAbs = stats.byMistake.maxOf { abs(it.pnl) }.coerceAtLeast(1.0)
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    stats.byMistake.take(5).forEach { bucket ->
+                        ComparisonBar(
+                            label = bucket.label,
+                            valueText = if (state.profile.hideAmounts) "••••" else Format.moneySigned(bucket.pnl, state.currency),
+                            fraction = (abs(bucket.pnl) / maxAbs).toFloat(),
+                            value = bucket.pnl,
+                            caption = "${bucket.trades} trades",
+                        )
+                    }
+                }
+            }
+        }
+
         if (stats.closedTrades > 0) {
             LedgerCard(
                 modifier = Modifier.staggerIn(7),

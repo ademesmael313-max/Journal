@@ -173,7 +173,8 @@ class SettingsViewModel(
         val sb = StringBuilder(2_048)
         sb.append("entryTime,exitTime,symbol,assetClass,side,timeframe,quantity,entryPrice,")
         sb.append("exitPrice,stopLoss,takeProfit,fees,pnl,rMultiple,strategy,setup,session,")
-        sb.append("tags,emotion,mistakes,followedPlan,rating,notes\n")
+        sb.append("tags,emotion,mistakes,followedPlan,rating,notes,")
+        sb.append("marketCondition,focusLevel,sleepHours,wentWell,wentWrong\n")
         for (t in list) {
             sb.append(csv(formatter.format(TimeUtils.localDateTime(t.entryTime)))).append(',')
             sb.append(csv(t.exitTime?.let { formatter.format(TimeUtils.localDateTime(it)) })).append(',')
@@ -197,7 +198,12 @@ class SettingsViewModel(
             sb.append(csv(t.mistakes.joinToString("|") { it.name })).append(',')
             sb.append(t.followedPlan).append(',')
             sb.append(t.rating).append(',')
-            sb.append(csv(t.notes))
+            sb.append(csv(t.notes)).append(',')
+            sb.append(csv(t.marketCondition?.name)).append(',')
+            sb.append(t.focusLevel).append(',')
+            sb.append(t.sleepHours).append(',')
+            sb.append(csv(t.wentWell)).append(',')
+            sb.append(csv(t.wentWrong))
             sb.append('\n')
         }
         return sb.toString()

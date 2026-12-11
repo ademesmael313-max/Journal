@@ -124,6 +124,28 @@ fun tradeFromDocument(id: String, data: Map<String, Any?>): Trade = Trade(
 )
 
 /* ------------------------------------------------------------------ *
+ *  DailyReview
+ * ------------------------------------------------------------------ */
+
+fun DailyReview.toDocument(): Map<String, Any> = buildMap {
+    put("date", date)
+    put("mood", mood)
+    put("lessons", lessons)
+    put("tomorrowFocus", tomorrowFocus)
+    put("updatedAt", updatedAt)
+    grade?.let { put("grade", it.name) }
+}
+
+fun reviewFromDocument(id: String, data: Map<String, Any?>): DailyReview = DailyReview(
+    date = data.str("date").ifBlank { id },
+    grade = data.enumOrNull<DayGrade>("grade"),
+    mood = data.str("mood"),
+    lessons = data.str("lessons"),
+    tomorrowFocus = data.str("tomorrowFocus"),
+    updatedAt = data.long("updatedAt"),
+)
+
+/* ------------------------------------------------------------------ *
  *  UserProfile
  * ------------------------------------------------------------------ */
 
@@ -139,6 +161,8 @@ fun UserProfile.toDocument(): Map<String, Any> = buildMap {
     put("strategies", strategies)
     put("setups", setups)
     put("hideAmounts", hideAmounts)
+    put("monthlyPnlGoal", monthlyPnlGoal)
+    put("winRateGoal", winRateGoal)
     put("createdAt", createdAt)
     put("updatedAt", updatedAt)
     photoUrl?.let { put("photoUrl", it) }
@@ -157,6 +181,8 @@ fun profileFromDocument(data: Map<String, Any?>): UserProfile = UserProfile(
     strategies = data.strList("strategies").ifEmpty { UserProfile.DEFAULT_STRATEGIES },
     setups = data.strList("setups").ifEmpty { UserProfile.DEFAULT_SETUPS },
     hideAmounts = data.bool("hideAmounts", false),
+    monthlyPnlGoal = data.num("monthlyPnlGoal").coerceAtLeast(0.0),
+    winRateGoal = data.num("winRateGoal").toFloat().coerceIn(0f, 100f),
     createdAt = data.long("createdAt"),
     updatedAt = data.long("updatedAt"),
 )
