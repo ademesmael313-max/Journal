@@ -334,52 +334,52 @@ class SettingsViewModel(
                     JournalBackupCodec.decode(bytes.toString(Charsets.UTF_8))
                 }
                 for (trade in backup.trades) {
-                    tradeRepository.save(trade.copy(screenshotUri = screenshots[trade.id])).getOrThrow()
+                    tradeRepository.save(restoredTrade(trade, screenshots)).getOrThrow()
                     restored++
                 }
                 val current = _uiState.value.profile
-                profileRepository.save(backup.profile.copy(uid = current.uid, email = current.email, displayName = current.displayName, photoUrl = current.photoUrl)).getOrThrow()
+                profileRepository.save(restoredProfile(backup.profile, current)).getOrThrow()
             }
             _uiState.update { it.copy(busyLabel = null, message = result.fold({ "Restored $restored trades and settings." }, { e -> "Restore stopped after $restored trades: ${e.message ?: "unknown error"}" })) }
         }
     }
 
-    fun backupToGoogleDrive() {
+    fun backupToGoogleDrive(email: String) {
+        if (_uiState.value.busyLabel != null) return
+        val snapshot = trades.value
+        if (snapshot == null || _uiState.value.loading) {
+            _uiState.update { it.copy(message = "Journal is still loading; try again.") }
+            return
+        }
+        val currentProfile = _uiState.value.profile
+        _uiState.update { it.copy(busyLabel = "Backing up to Google Drive…") }
         viewModelScope.launch {
-            _uiState.update { it.copy(busyLabel = "Backing up to Google Drive…") }
-            val currentProfile = _uiState.value.profile
-            val currentTrades = trades.value.orEmpty()
-            driveSyncRepository.backupToDrive(currentProfile, currentTrades).fold(
-                onSuccess = { msg ->
-                    _uiState.update { it.copy(busyLabel = null, message = msg) }
-                },
-                onFailure = { e ->
-                    _uiState.update { it.copy(busyLabel = null, message = e.message ?: "Google Drive backup failed") }
-                },
-            )
+            val result = driveSyncRepository.backupToDrive(currentProfile, snapshot, email)
+            _uiState.update { it.copy(busyLabel = null, message = result.fold({ "$it Screenshots are not included." }, { e -> e.message ?: "Google Drive backup failed" })) }
         }
     }
 
-    fun restoreFromGoogleDrive() {
+    fun restoreFromGoogleDrive(email: String) {
+        if (_uiState.value.busyLabel != null) return
+        val currentTrades = trades.value
+        if (currentTrades == null || _uiState.value.loading) {
+            _uiState.update { it.copy(message = "Journal is still loading; try again.") }
+            return
+        }
+        val screenshots = currentTrades.associate { it.id to it.screenshotUri }
+        _uiState.update { it.copy(busyLabel = "Restoring from Google Drive…") }
         viewModelScope.launch {
-            _uiState.update { it.copy(busyLabel = "Restoring from Google Drive…") }
-            driveSyncRepository.restoreFromDrive().fold(
-                onSuccess = { backup ->
-                    profileRepository.save(backup.profile).getOrThrow()
-                    backup.trades.forEach { trade ->
-                        tradeRepository.save(trade).getOrThrow()
-                    }
-                    _uiState.update {
-                        it.copy(
-                            busyLabel = null,
-                            message = "Restored ${backup.trades.size} trades from Google Drive",
-                        )
-                    }
-                },
-                onFailure = { e ->
-                    _uiState.update { it.copy(busyLabel = null, message = e.message ?: "Google Drive restore failed") }
-                },
-            )
+            var restored = 0
+            val result = runCatching {
+                val backup = driveSyncRepository.restoreFromDrive(email).getOrThrow()
+                for (trade in backup.trades) {
+                    tradeRepository.save(restoredTrade(trade, screenshots)).getOrThrow()
+                    restored++
+                }
+                val current = _uiState.value.profile
+                profileRepository.save(restoredProfile(backup.profile, current)).getOrThrow()
+            }
+            _uiState.update { it.copy(busyLabel = null, message = result.fold({ "Restored $restored trades and settings." }, { e -> "Restore stopped after $restored trades: ${e.message ?: "unknown error"}" })) }
         }
     }
 

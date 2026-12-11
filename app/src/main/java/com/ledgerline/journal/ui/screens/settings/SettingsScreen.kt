@@ -3,6 +3,9 @@ package com.ledgerline.journal.ui.screens.settings
 import android.content.Intent
 import android.widget.Toast
 import android.net.Uri
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.ledgerline.journal.data.repo.AuthRepository
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -26,6 +29,39 @@ fun SettingsScreen(viewModel: SettingsViewModel, guest: Boolean = false, onSigne
     var mt5Zone by remember { mutableStateOf("") }
     val mt5Picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { viewModel.previewMt5(context.applicationContext, it, mt5Account, mt5Zone) }
+    }
+    var driveOperation by remember { mutableStateOf<String?>(null) }
+    var driveConfirmation by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val driveChooser = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val action = driveOperation
+        driveOperation = null
+        val selection = runCatching { GoogleSignIn.getSignedInAccountFromIntent(result.data).getResult(com.google.android.gms.common.api.ApiException::class.java) }
+        val account = selection.getOrNull()
+        if (action != null && account?.email != null && GoogleSignIn.hasPermissions(account, AuthRepository.DRIVE_APP_DATA_SCOPE)) {
+            driveConfirmation = action to account.email!!
+        } else {
+            Toast.makeText(context, "Google Drive authorization was cancelled or unavailable. Try again.", Toast.LENGTH_LONG).show()
+        }
+    }
+    fun requestDrive(action: String) {
+        val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+            .requestEmail().requestScopes(AuthRepository.DRIVE_APP_DATA_SCOPE).build()
+        driveOperation = action
+        try { driveChooser.launch(GoogleSignIn.getClient(context, options).signInIntent) }
+        catch (_: android.content.ActivityNotFoundException) {
+            driveOperation = null
+            Toast.makeText(context, "Google sign-in is not available on this device.", Toast.LENGTH_LONG).show()
+        }
+    }
+    driveConfirmation?.let { (action, email) ->
+        val restoring = action == "restore"
+        ConfirmDialog(if (restoring) "Restore from Google Drive?" else "Back up to Google Drive?",
+            if (restoring) "Use the newest backup in $email? Matching trade IDs and your preferences will be overwritten; other trades remain. Existing screenshot references are kept where possible. This cannot be undone."
+            else "Save this journal to $email? Screenshots are not included. A new hidden app-data backup is created each time.",
+            if (restoring) "Restore" else "Back up", {
+                driveConfirmation = null
+                if (restoring) viewModel.restoreFromGoogleDrive(email) else viewModel.backupToGoogleDrive(email)
+            }, { driveConfirmation = null })
     }
     var confirmDelete by remember { mutableStateOf(false) }
     var pendingBackup by remember { mutableStateOf<Uri?>(null) }
@@ -108,8 +144,9 @@ fun SettingsScreen(viewModel: SettingsViewModel, guest: Boolean = false, onSigne
         Text("Save a JSON backup to a location you choose, including a Drive folder if available. Screenshots are not included.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
         SecondaryButton("Export backup file", { exportBackup.launch("ledgerline-backup.json") }, enabled = state.busyLabel == null)
         SecondaryButton("Restore backup file", { importBackup.launch(arrayOf("application/json", "text/plain")) }, enabled = state.busyLabel == null)
-        SecondaryButton("Back up to Google Drive", { viewModel.backupToGoogleDrive() }, enabled = state.busyLabel == null)
-        SecondaryButton("Restore from Google Drive", { viewModel.restoreFromGoogleDrive() }, enabled = state.busyLabel == null)
+        Text("Direct Drive backup uses the Google account you select. Each backup creates a new hidden app-data file; restore uses the newest one. Screenshots are not included.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+        SecondaryButton("Back up to Google Drive", { requestDrive("backup") }, enabled = state.busyLabel == null)
+        SecondaryButton("Restore from Google Drive", { requestDrive("restore") }, enabled = state.busyLabel == null)
         var notionToken by remember(state.notionToken) { mutableStateOf(state.notionToken) }
         var notionDbId by remember(state.notionDatabaseId) { mutableStateOf(state.notionDatabaseId) }
         LedgerTextField(notionToken, { notionToken = it }, "Notion Integration Token")
