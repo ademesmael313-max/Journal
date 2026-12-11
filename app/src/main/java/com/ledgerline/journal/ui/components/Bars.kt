@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.QueryStats
@@ -72,6 +73,7 @@ private data class BottomItem(
 private val bottomItems = listOf(
     BottomItem(Routes.HOME, "Home", Icons.Rounded.Home),
     BottomItem(Routes.JOURNAL, "Journal", Icons.Rounded.MenuBook),
+    BottomItem(Routes.CALENDAR, "Calendar", Icons.Rounded.CalendarMonth),
     BottomItem(Routes.ANALYTICS, "Insights", Icons.Rounded.QueryStats),
     BottomItem(Routes.SETTINGS, "You", Icons.Rounded.Settings),
 )

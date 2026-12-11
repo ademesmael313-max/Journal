@@ -14,7 +14,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -39,8 +41,12 @@ import com.ledgerline.journal.ui.screens.analytics.AnalyticsScreen
 import com.ledgerline.journal.ui.screens.analytics.AnalyticsViewModel
 import com.ledgerline.journal.ui.screens.auth.FirebaseSetupScreen
 import com.ledgerline.journal.ui.screens.auth.SignInScreen
+import com.ledgerline.journal.ui.screens.calendar.CalendarScreen
+import com.ledgerline.journal.ui.screens.calendar.CalendarViewModel
 import com.ledgerline.journal.ui.screens.home.HomeScreen
 import com.ledgerline.journal.ui.screens.home.HomeViewModel
+import com.ledgerline.journal.ui.screens.review.ReviewScreen
+import com.ledgerline.journal.ui.screens.review.ReviewViewModel
 import com.ledgerline.journal.ui.screens.settings.SettingsScreen
 import com.ledgerline.journal.ui.screens.settings.SettingsViewModel
 import com.ledgerline.journal.ui.screens.trade.TradeDetailScreen
@@ -97,6 +103,8 @@ fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val showBars = currentRoute in Routes.topLevel
+    val restoreScope = rememberCoroutineScope()
+    val restoreRepo = if (guest) container.localTrades else container.tradeRepository
     // 20dp rise used by the page transition, in pixels.
     val pageLift = with(LocalDensity.current) { 20.dp.roundToPx() }
 
@@ -151,7 +159,13 @@ fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> 
                     onNewTrade = { navController.navigate(Routes.NEW_TRADE) },
                     onOpenJournal = { navController.navigateBottom(Routes.JOURNAL) },
                     onOpenAnalytics = { navController.navigateBottom(Routes.ANALYTICS) },
+                    onOpenReview = { navController.navigate(Routes.REVIEW) },
                 )
+            }
+
+            composable(Routes.REVIEW) {
+                val vm: ReviewViewModel = viewModel(factory = remember(container) { JournalViewModelFactory(container, guest = guest) })
+                ReviewScreen(viewModel = vm, onBack = { navController.popBackStack() })
             }
 
             composable(Routes.JOURNAL) {
@@ -160,6 +174,14 @@ fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> 
                     viewModel = vm,
                     onOpenTrade = { id -> navController.navigate(Routes.detail(id)) },
                     onNewTrade = { navController.navigate(Routes.NEW_TRADE) },
+                )
+            }
+
+            composable(Routes.CALENDAR) {
+                val vm: CalendarViewModel = viewModel(factory = remember(container) { JournalViewModelFactory(container, guest = guest) })
+                CalendarScreen(
+                    viewModel = vm,
+                    onOpenTrade = { id -> navController.navigate(Routes.detail(id)) },
                 )
             }
 
@@ -211,6 +233,11 @@ fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> 
                     viewModel = vm,
                     onBack = { navController.popBackStack() },
                     onEdit = { id -> navController.navigate(Routes.edit(id)) },
+                    onRestore = { trade ->
+                        restoreRepo?.let { repo ->
+                            restoreScope.launch { repo.save(trade) }
+                        }
+                    },
                 )
             }
         }

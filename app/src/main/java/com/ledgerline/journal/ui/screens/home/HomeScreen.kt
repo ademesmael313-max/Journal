@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Percent
+import androidx.compose.material.icons.rounded.RateReview
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.TrendingDown
@@ -76,9 +77,10 @@ fun HomeScreen(
     onNewTrade: () -> Unit,
     onOpenJournal: () -> Unit,
     onOpenAnalytics: () -> Unit,
+    onOpenReview: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    HomeContent(state, onOpenTrade, onNewTrade, onOpenJournal, onOpenAnalytics)
+    HomeContent(state, onOpenTrade, onNewTrade, onOpenJournal, onOpenAnalytics, onOpenReview)
 }
 
 /** Stateless dashboard body, split out so it can be rendered in @Preview without a ViewModel. */
@@ -89,6 +91,7 @@ fun HomeContent(
     onNewTrade: () -> Unit,
     onOpenJournal: () -> Unit,
     onOpenAnalytics: () -> Unit,
+    onOpenReview: () -> Unit = {},
 ) {
     val stats = state.stats
 
@@ -207,7 +210,9 @@ fun HomeContent(
             }
         }
 
-        InsightsCta(onClick = onOpenAnalytics, modifier = Modifier.staggerIn(5))
+        ReviewCta(onClick = onOpenReview, modifier = Modifier.staggerIn(5))
+
+        InsightsCta(onClick = onOpenAnalytics, modifier = Modifier.staggerIn(6))
 
         Spacer(Modifier.height(96.dp))
     }
@@ -402,6 +407,38 @@ private fun HeroDivider() {
             .height(28.dp)
             .background(White.copy(alpha = 0.10f)),
     )
+}
+
+@Composable
+private fun ReviewCta(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(22.dp)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    listOf(Color(0xFF17203A), Color(0xFF111522)),
+                ),
+            )
+            .border(1.dp, Profit.copy(alpha = 0.22f), shape)
+            .clickable(onClick = onClick)
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconTile(Icons.Rounded.RateReview, Profit, size = 40.dp, iconSize = 19.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Daily review", style = MaterialTheme.typography.titleMedium, color = White)
+            Spacer(Modifier.height(2.dp))
+            Text(
+                "Grade the day and set tomorrow's focus.",
+                style = MaterialTheme.typography.bodySmall,
+                color = TextSecondary,
+            )
+        }
+        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = TextMuted, modifier = Modifier.size(20.dp))
+    }
 }
 
 @Composable

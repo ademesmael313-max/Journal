@@ -15,6 +15,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,6 +57,7 @@ import androidx.compose.animation.core.Animatable
 import com.ledgerline.journal.ui.theme.GlassEdge
 import com.ledgerline.journal.ui.theme.Profit
 import com.ledgerline.journal.ui.theme.Signal
+import com.ledgerline.journal.ui.theme.SignalSoft
 import com.ledgerline.journal.ui.theme.SurfaceHigh
 import com.ledgerline.journal.ui.theme.White
 import kotlin.math.min
@@ -221,8 +223,13 @@ fun AnimatedCheckmark(
 
 /* ----------------------------------- toast ---------------------------------- */
 
-/** One transient in-app message. */
-data class ToastMessage(val id: Long, val text: String)
+/** One transient in-app message, with an optional action such as "Undo". */
+data class ToastMessage(
+    val id: Long,
+    val text: String,
+    val actionLabel: String? = null,
+    val action: (() -> Unit)? = null,
+)
 
 /** Holds the single visible toast; screens call [show] from their event handlers. */
 class ToastController {
@@ -230,9 +237,9 @@ class ToastController {
         private set
     private var nextId = 0L
 
-    fun show(text: String) {
+    fun show(text: String, actionLabel: String? = null, action: (() -> Unit)? = null) {
         nextId += 1
-        current = ToastMessage(nextId, text)
+        current = ToastMessage(nextId, text, actionLabel, action)
     }
 
     fun dismiss(id: Long) {
@@ -253,7 +260,7 @@ fun LedgerToastHost(controller: ToastController, modifier: Modifier = Modifier) 
     LaunchedEffect(message) {
         if (message != null) {
             last = message
-            delay(2600)
+            delay(if (message.actionLabel != null) 4600 else 2600)
             controller.dismiss(message.id)
         }
     }
@@ -284,6 +291,21 @@ fun LedgerToastHost(controller: ToastController, modifier: Modifier = Modifier) 
                     style = MaterialTheme.typography.bodyMedium,
                     color = White,
                 )
+                val active = message
+                if (active?.actionLabel != null && active.action != null) {
+                    Text(
+                        text = active.actionLabel.uppercase(),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = SignalSoft,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                controller.dismiss(active.id)
+                                active.action.invoke()
+                            }
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                    )
+                }
             }
         }
     }

@@ -74,7 +74,12 @@ import com.ledgerline.journal.util.Format
 import com.ledgerline.journal.util.TimeUtils
 
 @Composable
-fun TradeDetailScreen(viewModel: TradeDetailViewModel, onBack: () -> Unit, onEdit: (String) -> Unit) {
+fun TradeDetailScreen(
+    viewModel: TradeDetailViewModel,
+    onBack: () -> Unit,
+    onEdit: (String) -> Unit,
+    onRestore: (Trade) -> Unit = {},
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val toast = LocalToast.current
 
@@ -95,7 +100,10 @@ fun TradeDetailScreen(viewModel: TradeDetailViewModel, onBack: () -> Unit, onEdi
         state = state,
         onBack = onBack,
         onEdit = onEdit,
-        onDelete = viewModel::delete,
+        onDelete = { trade ->
+            viewModel.delete()
+            toast?.show("Trade deleted", actionLabel = "Undo") { onRestore(trade) }
+        },
         onDuplicate = viewModel::duplicate,
     )
 }
@@ -106,7 +114,7 @@ fun TradeDetailContent(
     state: TradeDetailUiState,
     onBack: () -> Unit = {},
     onEdit: (String) -> Unit = {},
-    onDelete: () -> Unit = {},
+    onDelete: (Trade) -> Unit = {},
     onDuplicate: () -> Unit = {},
 ) {
     var confirm by remember { mutableStateOf(false) }
@@ -114,9 +122,12 @@ fun TradeDetailContent(
     if (confirm) {
         ConfirmDialog(
             "Delete trade?",
-            "This cannot be undone.",
+            "You can undo this for a moment.",
             "Delete",
-            { confirm = false; onDelete() },
+            {
+                confirm = false
+                state.trade?.let(onDelete)
+            },
             { confirm = false },
             destructive = true,
         )
@@ -191,6 +202,8 @@ fun TradeDetailContent(
                 LedgerDivider()
                 InfoRow("Session", trade.session.label)
                 LedgerDivider()
+                InfoRow("Market condition", trade.marketCondition?.label ?: "—")
+                LedgerDivider()
                 InfoRow("Emotion", trade.emotion?.let { "${it.emoji} ${it.label}" } ?: "—")
                 LedgerDivider()
                 Row(
@@ -233,6 +246,41 @@ fun TradeDetailContent(
                 if (trade.tags.isNotEmpty()) {
                     Spacer(Modifier.height(10.dp))
                     FlowPills(trade.tags.map { "#$it" }, SignalSoft)
+                }
+            }
+
+            val hasReview = trade.focusLevel > 0 || trade.sleepHours > 0.0 ||
+                trade.wentWell.isNotBlank() || trade.wentWrong.isNotBlank()
+            if (hasReview) {
+                LedgerCard(
+                    modifier = Modifier.staggerIn(4),
+                    corner = 22.dp,
+                    contentPadding = PaddingValues(16.dp),
+                ) {
+                    Eyebrow("Mindset & review")
+                    Spacer(Modifier.height(6.dp))
+                    if (trade.focusLevel > 0) {
+                        InfoRow("Focus", "${trade.focusLevel} / 10")
+                        LedgerDivider()
+                    }
+                    if (trade.sleepHours > 0.0) {
+                        InfoRow("Sleep", "${Format.quantity(trade.sleepHours)} h")
+                        LedgerDivider()
+                    }
+                    if (trade.wentWell.isNotBlank()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text("What went well", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                        Spacer(Modifier.height(4.dp))
+                        Text(trade.wentWell, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    if (trade.wentWrong.isNotBlank()) {
+                        if (trade.wentWell.isNotBlank()) LedgerDivider()
+                        Spacer(Modifier.height(8.dp))
+                        Text("What went wrong", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                        Spacer(Modifier.height(4.dp))
+                        Text(trade.wentWrong, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                    }
                 }
             }
 

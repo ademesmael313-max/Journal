@@ -97,6 +97,22 @@ object Format {
         else -> String.format(Locale.US, "%.2f", value)
     }
 
+    /** Signed short number with no currency symbol, for tight spots: "+1.2K", "−45". */
+    fun shortSigned(value: Double): String {
+        val sign = when {
+            value > 0.005 -> "+"
+            value < -0.005 -> "−"
+            else -> ""
+        }
+        val a = abs(value)
+        val body = when {
+            a >= 1_000_000 -> trimZero(a / 1_000_000.0) + "M"
+            a >= 1_000 -> trimZero(a / 1_000.0) + "K"
+            else -> a.toLong().toString()
+        }
+        return sign + body
+    }
+
     fun count(n: Int, singular: String = "trade", plural: String = "trades"): String =
         if (n == 1) "1 $singular" else "$n $plural"
 

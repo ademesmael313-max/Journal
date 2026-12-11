@@ -18,6 +18,10 @@ data class UserProfile(
     val strategies: List<String> = DEFAULT_STRATEGIES,
     val setups: List<String> = DEFAULT_SETUPS,
     val hideAmounts: Boolean = false,
+    /** Monthly profit target. 0 means no goal yet. */
+    val monthlyPnlGoal: Double = 0.0,
+    /** Monthly win-rate target in percent, 0 to 100. 0 means no goal yet. */
+    val winRateGoal: Float = 0f,
     val createdAt: Long = 0L,
     val updatedAt: Long = 0L,
 ) {

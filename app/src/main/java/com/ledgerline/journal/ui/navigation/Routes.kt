@@ -7,16 +7,18 @@ import androidx.navigation.NavHostController
 object Routes {
     const val HOME = "home"
     const val JOURNAL = "journal"
+    const val CALENDAR = "calendar"
     const val ANALYTICS = "analytics"
     const val SETTINGS = "settings"
 
     const val NEW_TRADE = "new"
+    const val REVIEW = "review"
     const val TRADE_DETAIL = "trade/{tradeId}"
     const val TRADE_EDIT = "trade/{tradeId}/edit"
     const val ARG_TRADE_ID = "tradeId"
 
     /** Destinations that show the bottom navigation. */
-    val topLevel: List<String> = listOf(HOME, JOURNAL, ANALYTICS, SETTINGS)
+    val topLevel: List<String> = listOf(HOME, JOURNAL, CALENDAR, ANALYTICS, SETTINGS)
 
     fun detail(tradeId: String) = "trade/$tradeId"
     fun edit(tradeId: String) = "trade/$tradeId/edit"

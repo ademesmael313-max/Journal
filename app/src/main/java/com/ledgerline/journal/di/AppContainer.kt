@@ -11,6 +11,8 @@ import com.ledgerline.journal.data.repo.ProfileRepository
 import com.ledgerline.journal.data.repo.TradeRepository
 import com.ledgerline.journal.data.repo.LocalTradeRepository
 import com.ledgerline.journal.data.repo.LocalProfileRepository
+import com.ledgerline.journal.data.repo.LocalReviewRepository
+import com.ledgerline.journal.data.repo.ReviewRepository
 
 /**
  * Manual dependency container. Everything the app needs is created once per process and handed
@@ -46,8 +48,13 @@ class AppContainer(private val app: Application) {
         ProfileRepository(it) { auth?.currentUser?.uid }
     }
 
+    val reviewRepository: ReviewRepository? = firestore?.let {
+        ReviewRepository(it) { auth?.currentUser?.uid }
+    }
+
     val localTrades = LocalTradeRepository(app)
     val localProfile = LocalProfileRepository(app)
+    val localReviews = LocalReviewRepository(app)
     val googleDriveSyncRepository = GoogleDriveSyncRepository(app)
 
     /** True when sign-in can actually work; the UI falls back to a setup screen otherwise. */
