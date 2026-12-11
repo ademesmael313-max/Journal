@@ -32,6 +32,7 @@ fun HomeScreen(viewModel: HomeViewModel, onOpenTrade: (String) -> Unit, onNewTra
         SecondaryButton("View market sessions", onOpenSessions)
         SecondaryButton("Risk calculator", onOpenRisk)
         if (!state.loading) DailyRiskCard(state.dailyRisk, state.currency, state.hideAmounts)
+        if (!state.loading && state.profile.propTrackerEnabled) PropTrackerCard(state.profile)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DashboardPeriod.entries.forEach { period ->
                 LedgerFilterChip(state.period == period, period.label, { viewModel.setPeriod(period) })
@@ -120,5 +121,34 @@ private fun DailyRiskCard(risk: DailyRisk, currency: String, hide: Boolean) {
         }
         Spacer(Modifier.height(6.dp))
         Text("Journal estimate only; excludes open P&L and broker-specific rules.", color = TextMuted, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun PropTrackerCard(profile: com.ledgerline.journal.data.model.UserProfile) {
+    val progress = propProgress(profile.startingBalance, profile.propCurrentBalance, profile.propMaxLoss, profile.propProfitTarget)
+    LedgerCard {
+        Eyebrow("PROP TRACKER · MANUAL", color = Signal)
+        Spacer(Modifier.height(8.dp))
+        Text("Your challenge, in focus.", style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(8.dp))
+        if (progress == null) {
+            Text("Complete the tracker amounts in Settings to see your estimate.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+        } else {
+            val targetProgress by animateFloatAsState((progress.netChange / profile.propProfitTarget).coerceIn(0.0, 1.0).toFloat(), tween(700), label = "target progress")
+            val lossProgress by animateFloatAsState((progress.lossUsed / profile.propMaxLoss).coerceIn(0.0, 1.0).toFloat(), tween(700), label = "loss progress")
+            val hide = profile.hideAmounts
+            Text("Profit target · ${if (hide) "••••" else Format.moneySigned(progress.netChange, profile.currency)} / ${if (hide) "••••" else Format.money(profile.propProfitTarget, profile.currency)}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(6.dp))
+            LinearProgressIndicator(progress = targetProgress, modifier = Modifier.fillMaxWidth().height(6.dp), color = Signal, trackColor = SurfaceHighest)
+            Spacer(Modifier.height(14.dp))
+            Text("Fixed loss remaining · ${if (hide) "••••" else Format.money(progress.remainingLoss, profile.currency)}", color = if (progress.remainingLoss <= 0) Loss else TextSecondary, style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(6.dp))
+            LinearProgressIndicator(progress = lossProgress, modifier = Modifier.fillMaxWidth().height(6.dp), color = if (lossProgress >= .8f) Loss else Amber, trackColor = SurfaceHighest)
+            Spacer(Modifier.height(8.dp))
+            Text("Based on the balance you entered in Settings, not live account equity.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+        }
+        Spacer(Modifier.height(6.dp))
+        Text("Estimate only. Daily, trailing, floating-loss and firm-specific rules are not included.", color = TextMuted, style = MaterialTheme.typography.bodySmall)
     }
 }

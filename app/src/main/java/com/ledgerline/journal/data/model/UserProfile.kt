@@ -14,6 +14,10 @@ data class UserProfile(
     val riskPercent: Double = 1.0,
     /** Net realized loss warning amount; zero disables it. */
     val dailyLossLimit: Double = 0.0,
+    val propTrackerEnabled: Boolean = false,
+    val propCurrentBalance: Double = 0.0,
+    val propMaxLoss: Double = 0.0,
+    val propProfitTarget: Double = 0.0,
     val currency: String = "USD",
     val defaultSymbol: String = "",
     val defaultAssetClass: AssetClass = AssetClass.CRYPTO,

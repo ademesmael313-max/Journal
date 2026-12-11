@@ -137,6 +137,10 @@ fun UserProfile.toDocument(): Map<String, Any> = buildMap {
     put("startingBalance", startingBalance)
     put("riskPercent", riskPercent)
     put("dailyLossLimit", dailyLossLimit)
+    put("propTrackerEnabled", propTrackerEnabled)
+    put("propCurrentBalance", propCurrentBalance)
+    put("propMaxLoss", propMaxLoss)
+    put("propProfitTarget", propProfitTarget)
     put("currency", currency)
     put("defaultSymbol", defaultSymbol)
     put("defaultAssetClass", defaultAssetClass.name)
@@ -159,6 +163,10 @@ fun profileFromDocument(data: Map<String, Any?>): UserProfile = UserProfile(
     startingBalance = data.num("startingBalance", 10_000.0),
     riskPercent = data.num("riskPercent", 1.0),
     dailyLossLimit = data.num("dailyLossLimit", 0.0),
+    propTrackerEnabled = data.bool("propTrackerEnabled", false),
+    propCurrentBalance = data.num("propCurrentBalance", 0.0),
+    propMaxLoss = data.num("propMaxLoss", 0.0),
+    propProfitTarget = data.num("propProfitTarget", 0.0),
     currency = data.str("currency", "USD").ifEmpty { "USD" },
     defaultSymbol = data.str("defaultSymbol"),
     defaultAssetClass = data.enumOrDefault("defaultAssetClass", AssetClass.CRYPTO),
