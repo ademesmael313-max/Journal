@@ -41,26 +41,21 @@ class GoogleDriveSyncRepository(
         return account.account != null
     }
 
-    suspend fun backupToDrive(profile: UserProfile, trades: List<Trade>): Result<String> =
+    suspend fun backupToDrive(profile: UserProfile, trades: List<Trade>, expectedEmail: String): Result<String> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val token = getAccessToken()
+                val token = getAccessToken(expectedEmail)
                 val payload = serializeBackup(profile, trades)
-                val existingFileId = findBackupFileId(token)
-
-                if (existingFileId != null) {
-                    updateFile(token, existingFileId, payload)
-                } else {
-                    createFile(token, payload)
-                }
+                // Keep the previous backup intact if an upload fails.
+                createFile(token, payload)
                 "Backed up ${trades.size} trades to Google Drive"
             }
         }
 
-    suspend fun restoreFromDrive(): Result<DriveBackupData> =
+    suspend fun restoreFromDrive(expectedEmail: String): Result<DriveBackupData> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val token = getAccessToken()
+                val token = getAccessToken(expectedEmail)
                 val fileId = findBackupFileId(token)
                     ?: throw IllegalStateException("No Ledgerline backup found on Google Drive")
                 val jsonText = downloadFile(token, fileId)
@@ -68,9 +63,10 @@ class GoogleDriveSyncRepository(
             }
         }
 
-    private fun getAccessToken(): String {
+    private fun getAccessToken(expectedEmail: String): String {
         val lastAccount = GoogleSignIn.getLastSignedInAccount(context)
             ?: throw IllegalStateException("Sign in with Google to use Google Drive backup")
+        require(lastAccount.email.equals(expectedEmail, ignoreCase = true)) { "The selected Google account changed. Please retry." }
         val account = lastAccount.account
             ?: throw IllegalStateException("Google account details unavailable")
         return GoogleAuthUtil.getToken(context, account, DRIVE_SCOPE)
@@ -78,7 +74,7 @@ class GoogleDriveSyncRepository(
 
     private fun findBackupFileId(token: String): String? {
         val query = URLEncoder.encode("name = '$BACKUP_FILE_NAME' and trashed = false", "UTF-8")
-        val url = URL("$DRIVE_FILES_URL?spaces=appDataFolder&q=$query&fields=files(id,name,modifiedTime)")
+        val url = URL("$DRIVE_FILES_URL?spaces=appDataFolder&q=$query&fields=files(id,name,modifiedTime)&orderBy=modifiedTime%20desc&pageSize=1")
         val conn = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             setRequestProperty("Authorization", "Bearer $token")
@@ -130,28 +126,6 @@ class GoogleDriveSyncRepository(
             if (code !in 200..299) {
                 val err = readStream(conn.errorStream)
                 throw IllegalStateException("Google Drive upload failed ($code): $err")
-            }
-        } finally {
-            conn.disconnect()
-        }
-    }
-
-    private fun updateFile(token: String, fileId: String, jsonPayload: String) {
-        val url = URL("$DRIVE_UPLOAD_URL/$fileId?uploadType=media")
-        val conn = (url.openConnection() as HttpURLConnection).apply {
-            requestMethod = "PATCH"
-            doOutput = true
-            setRequestProperty("Authorization", "Bearer $token")
-            setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-            connectTimeout = 20_000
-            readTimeout = 20_000
-        }
-        try {
-            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(jsonPayload) }
-            val code = conn.responseCode
-            if (code !in 200..299) {
-                val err = readStream(conn.errorStream)
-                throw IllegalStateException("Google Drive update failed ($code): $err")
             }
         } finally {
             conn.disconnect()
