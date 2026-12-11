@@ -73,13 +73,13 @@ object TradeMath {
 /* ------------------------- Trade extensions ------------------------- */
 
 /** Net realised P&L (0 while the trade is open). */
-val Trade.pnl: Double get() = TradeMath.netPnl(side, entryPrice, exitPrice, quantity, fees)
+val Trade.pnl: Double get() = if (isOpen) 0.0 else brokerNetPnl ?: TradeMath.netPnl(side, entryPrice, exitPrice, quantity, fees)
 
 /** Gross P&L before fees. */
 val Trade.gross: Double get() = TradeMath.grossPnl(side, entryPrice, exitPrice, quantity)
 
 /** Cash risked, or null when there is no usable stop loss. */
-val Trade.risk: Double? get() = TradeMath.riskAmount(entryPrice, stopLoss, quantity)
+val Trade.risk: Double? get() = if (brokerNetPnl != null) null else TradeMath.riskAmount(entryPrice, stopLoss, quantity)
 
 /** Realised R-multiple, or null when risk cannot be determined. */
 val Trade.r: Double? get() = TradeMath.rMultiple(pnl, risk)

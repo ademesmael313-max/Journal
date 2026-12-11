@@ -1,6 +1,11 @@
 package com.ledgerline.journal.ui.screens.settings
 
 import androidx.lifecycle.viewModelScope
+import android.content.Context
+import android.net.Uri
+import com.ledgerline.journal.data.repo.JournalBackupCodec
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.ledgerline.journal.data.demo.DemoTrades
 import com.ledgerline.journal.data.model.Trade
 import com.ledgerline.journal.data.model.UserProfile
@@ -225,6 +230,66 @@ class SettingsViewModel(
         }
     }
 
+    fun exportBackup(context: Context, uri: Uri) {
+        if (_uiState.value.busyLabel != null) return
+        val snapshot = trades.value
+        if (snapshot == null || _uiState.value.loading) {
+            _uiState.update { it.copy(message = "Journal is still loading; try again.") }
+            return
+        }
+        val currentProfile = _uiState.value.profile
+        _uiState.update { it.copy(busyLabel = "Exporting backup…") }
+        viewModelScope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    val text = JournalBackupCodec.encode(currentProfile, snapshot)
+                    val stream = context.contentResolver.openOutputStream(uri, "wt") ?: error("Could not open backup file")
+                    stream.bufferedWriter(Charsets.UTF_8).use { it.write(text) }
+                }
+            }
+            _uiState.update { it.copy(busyLabel = null, message = result.fold({ "Backup exported (${snapshot.size} trades). Screenshots are not included." }, { e -> e.message ?: "Export failed" })) }
+        }
+    }
+
+    fun importBackup(context: Context, uri: Uri) {
+        if (_uiState.value.busyLabel != null) return
+        val currentTrades = trades.value
+        if (currentTrades == null || _uiState.value.loading) {
+            _uiState.update { it.copy(message = "Journal is still loading; try again.") }
+            return
+        }
+        val screenshots = currentTrades.associate { it.id to it.screenshotUri }
+        _uiState.update { it.copy(busyLabel = "Restoring backup…") }
+        viewModelScope.launch {
+            var restored = 0
+            val result = runCatching {
+                val backup = withContext(Dispatchers.IO) {
+                    val input = context.contentResolver.openInputStream(uri) ?: error("Could not open backup")
+                    val bytes = input.use { stream ->
+                        val output = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(8192)
+                        while (true) {
+                            val count = stream.read(buffer)
+                            if (count < 0) break
+                            require(output.size() + count <= 10 * 1024 * 1024) { "Backup is larger than 10 MB" }
+                            output.write(buffer, 0, count)
+                        }
+                        output.toByteArray()
+                    }
+                    require(bytes.size <= 10 * 1024 * 1024) { "Backup is larger than 10 MB" }
+                    JournalBackupCodec.decode(bytes.toString(Charsets.UTF_8))
+                }
+                for (trade in backup.trades) {
+                    tradeRepository.save(trade.copy(screenshotUri = screenshots[trade.id])).getOrThrow()
+                    restored++
+                }
+                val current = _uiState.value.profile
+                profileRepository.save(backup.profile.copy(uid = current.uid, email = current.email, displayName = current.displayName, photoUrl = current.photoUrl)).getOrThrow()
+            }
+            _uiState.update { it.copy(busyLabel = null, message = result.fold({ "Restored $restored trades and settings." }, { e -> "Restore stopped after $restored trades: ${e.message ?: "unknown error"}" })) }
+        }
+    }
+
     fun backupToGoogleDrive() {
         viewModelScope.launch {
             _uiState.update { it.copy(busyLabel = "Backing up to Google Drive…") }
@@ -246,9 +311,9 @@ class SettingsViewModel(
             _uiState.update { it.copy(busyLabel = "Restoring from Google Drive…") }
             driveSyncRepository.restoreFromDrive().fold(
                 onSuccess = { backup ->
-                    profileRepository.save(backup.profile)
+                    profileRepository.save(backup.profile).getOrThrow()
                     backup.trades.forEach { trade ->
-                        tradeRepository.upsert(trade)
+                        tradeRepository.save(trade).getOrThrow()
                     }
                     _uiState.update {
                         it.copy(

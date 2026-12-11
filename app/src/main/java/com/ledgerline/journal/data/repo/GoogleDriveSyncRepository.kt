@@ -3,10 +3,6 @@ package com.ledgerline.journal.data.repo
 import android.content.Context
 import com.google.android.gms.auth.GoogleAuthUtil
 import com.google.android.gms.auth.api.signin.GoogleSignIn
-import com.ledgerline.journal.data.model.Direction
-import com.ledgerline.journal.data.model.Emotion
-import com.ledgerline.journal.data.model.ExecutionGrade
-import com.ledgerline.journal.data.model.Market
 import com.ledgerline.journal.data.model.Trade
 import com.ledgerline.journal.data.model.UserProfile
 import kotlinx.coroutines.Dispatchers
@@ -187,114 +183,7 @@ class GoogleDriveSyncRepository(
         return BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { it.readText() }
     }
 
-    private fun serializeBackup(profile: UserProfile, trades: List<Trade>): String {
-        val profileJson = JSONObject()
-            .put("currency", profile.currency)
-            .put("startingEquity", profile.startingEquity)
-            .put("dailyLossLimit", profile.dailyLossLimit)
-            .put("maxRiskPerTradePct", profile.maxRiskPerTradePct)
-            .put("timezone", profile.timezone)
-            .put("strategies", JSONArray(profile.strategies))
-            .put("mistakes", JSONArray(profile.mistakes))
-            .put("updatedAtMillis", profile.updatedAtMillis)
+    private fun serializeBackup(profile: UserProfile, trades: List<Trade>): String = JournalBackupCodec.encode(profile, trades)
 
-        val tradesArray = JSONArray()
-        trades.forEach { t ->
-            tradesArray.put(
-                JSONObject()
-                    .put("id", t.id)
-                    .put("symbol", t.symbol)
-                    .put("market", t.market.name)
-                    .put("direction", t.direction.name)
-                    .put("entryPrice", t.entryPrice)
-                    .put("exitPrice", t.exitPrice)
-                    .put("quantity", t.quantity)
-                    .put("fees", t.fees)
-                    .put("riskAmount", t.riskAmount)
-                    .put("openedAtMillis", t.openedAtMillis)
-                    .put("closedAtMillis", t.closedAtMillis)
-                    .put("strategy", t.strategy)
-                    .put("session", t.session)
-                    .put("emotion", t.emotion.name)
-                    .put("execution", t.execution.name)
-                    .put("mistakes", JSONArray(t.mistakes))
-                    .put("notes", t.notes)
-                    .put("createdAtMillis", t.createdAtMillis)
-                    .put("updatedAtMillis", t.updatedAtMillis)
-            )
-        }
-
-        return JSONObject()
-            .put("version", 1)
-            .put("exportedAtMillis", System.currentTimeMillis())
-            .put("profile", profileJson)
-            .put("trades", tradesArray)
-            .toString()
-    }
-
-    private fun deserializeBackup(jsonText: String): DriveBackupData {
-        val root = JSONObject(jsonText)
-        val pObj = root.getJSONObject("profile")
-        val strategies = pObj.optJSONArray("strategies").toStringList()
-        val mistakes = pObj.optJSONArray("mistakes").toStringList()
-        val profile = UserProfile(
-            currency = pObj.optString("currency", "USD"),
-            startingEquity = pObj.optDouble("startingEquity", 10_000.0),
-            dailyLossLimit = pObj.optDouble("dailyLossLimit", 500.0),
-            maxRiskPerTradePct = pObj.optDouble("maxRiskPerTradePct", 1.0),
-            timezone = pObj.optString("timezone", "UTC"),
-            strategies = strategies.ifEmpty { UserProfile().strategies },
-            mistakes = mistakes.ifEmpty { UserProfile().mistakes },
-            updatedAtMillis = pObj.optLong("updatedAtMillis", System.currentTimeMillis()),
-        )
-
-        val tradesArray = root.optJSONArray("trades") ?: JSONArray()
-        val trades = buildList {
-            for (i in 0 until tradesArray.length()) {
-                val obj = tradesArray.getJSONObject(i)
-                add(
-                    Trade(
-                        id = obj.optString("id", ""),
-                        symbol = obj.optString("symbol", ""),
-                        market = enumValueOrDefault(obj.optString("market"), Market.STOCKS),
-                        direction = enumValueOrDefault(obj.optString("direction"), Direction.LONG),
-                        entryPrice = obj.optDouble("entryPrice", 0.0),
-                        exitPrice = obj.optDouble("exitPrice", 0.0),
-                        quantity = obj.optDouble("quantity", 0.0),
-                        fees = obj.optDouble("fees", 0.0),
-                        riskAmount = obj.optDouble("riskAmount", 0.0),
-                        openedAtMillis = obj.optLong("openedAtMillis", 0L),
-                        closedAtMillis = obj.optLong("closedAtMillis", 0L),
-                        strategy = obj.optString("strategy", ""),
-                        session = obj.optString("session", ""),
-                        emotion = enumValueOrDefault(obj.optString("emotion"), Emotion.CALM),
-                        execution = enumValueOrDefault(obj.optString("execution"), ExecutionGrade.B),
-                        mistakes = obj.optJSONArray("mistakes").toStringList(),
-                        notes = obj.optString("notes", ""),
-                        createdAtMillis = obj.optLong("createdAtMillis", 0L),
-                        updatedAtMillis = obj.optLong("updatedAtMillis", 0L),
-                    )
-                )
-            }
-        }
-
-        return DriveBackupData(
-            profile = profile,
-            trades = trades,
-            exportedAtMillis = root.optLong("exportedAtMillis", System.currentTimeMillis()),
-        )
-    }
-
-    private fun JSONArray?.toStringList(): List<String> {
-        if (this == null) return emptyList()
-        return buildList {
-            for (i in 0 until length()) {
-                add(optString(i))
-            }
-        }.filter { it.isNotBlank() }
-    }
-
-    private inline fun <reified T : Enum<T>> enumValueOrDefault(name: String, default: T): T {
-        return runCatching { enumValueOf<T>(name) }.getOrDefault(default)
-    }
+    private fun deserializeBackup(jsonText: String): DriveBackupData = JournalBackupCodec.decode(jsonText)
 }

@@ -76,6 +76,7 @@ class TradeDetailViewModel(
                 id = "",
                 exitPrice = null,
                 exitTime = null,
+                brokerNetPnl = null,
                 entryTime = now,
                 notes = "",
                 createdAt = now,

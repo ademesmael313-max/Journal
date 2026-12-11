@@ -68,20 +68,19 @@ class NotionSyncRepository(
                     JSONArray().put(
                         JSONObject().put(
                             "text",
-                            JSONObject().put("content", "${trade.symbol} (${trade.direction.name})"),
+                            JSONObject().put("content", "${trade.symbol} (${trade.side.name})"),
                         )
                     ),
                 ),
             )
-            .put("Market", richText(trade.market.name))
-            .put("Direction", richText(trade.direction.name))
+            .put("Market", richText(trade.assetClass.name))
+            .put("Direction", richText(trade.side.name))
             .put("Entry", JSONObject().put("number", trade.entryPrice))
             .put("Exit", JSONObject().put("number", trade.exitPrice ?: 0.0))
             .put("Quantity", JSONObject().put("number", trade.quantity))
             .put("P&L", JSONObject().put("number", trade.pnl))
             .put("Strategy", richText(trade.strategy.ifBlank { "-" }))
             .put("Emotion", richText(trade.emotion?.name ?: "-"))
-            .put("Execution", richText(trade.execution?.name ?: "-"))
             .put("Notes", richText(trade.notes.take(1900)))
 
         val body = JSONObject()

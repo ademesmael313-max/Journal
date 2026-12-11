@@ -52,6 +52,11 @@ fun TradeDetailScreen(viewModel: TradeDetailViewModel, onBack: () -> Unit, onEdi
                 InfoRow("Tags", t.tags.joinToString().ifBlank { "—" })
                 if (t.notes.isNotBlank()) { Spacer(Modifier.height(12.dp)); Text("NOTES", color = TextMuted); Text(t.notes) }
             }
+            t.screenshotUri?.let { uri ->
+                Text("Screenshot", style = MaterialTheme.typography.titleLarge)
+                ScreenshotPreview(uri)
+                Text("Available only on the device where it was attached.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+            }
             PrimaryButton("Edit trade", { onEdit(t.id) })
             SecondaryButton("Duplicate as open", viewModel::duplicate)
             DangerButton("Delete trade", { confirm = true })
