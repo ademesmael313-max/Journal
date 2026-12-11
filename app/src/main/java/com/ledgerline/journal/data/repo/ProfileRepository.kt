@@ -45,6 +45,13 @@ open class ProfileRepository(
         Unit
     }
 
+    open suspend fun saveDailyReview(date: String, wentWell: String, improve: String): Result<Unit> = runCatching {
+        val ref = document() ?: throw IllegalStateException("Not signed in")
+        require(runCatching { java.time.LocalDate.parse(date) }.isSuccess) { "Invalid review date" }
+        ref.set(mapOf("dailyWentWell" to mapOf(date to wentWell), "dailyImprove" to mapOf(date to improve)), SetOptions.merge()).await()
+        Unit
+    }
+
     /**
      * Creates the profile on first sign-in and keeps the Google display name, email and photo
      * in sync with whatever the account says today.

@@ -18,6 +18,8 @@ data class UserProfile(
     val strategies: List<String> = DEFAULT_STRATEGIES,
     /** Strategy name to newline-separated rule text. */
     val playbook: Map<String, String> = emptyMap(),
+    val dailyWentWell: Map<String, String> = emptyMap(),
+    val dailyImprove: Map<String, String> = emptyMap(),
     val setups: List<String> = DEFAULT_SETUPS,
     val hideAmounts: Boolean = false,
     val createdAt: Long = 0L,

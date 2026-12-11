@@ -1,5 +1,7 @@
 package com.ledgerline.journal.ui.screens.trades
 
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
@@ -22,6 +24,10 @@ import com.ledgerline.journal.util.TimeUtils
 @Composable
 fun TradeListScreen(viewModel: TradesViewModel, onOpenTrade: (String) -> Unit, onNewTrade: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val reviewSaving by viewModel.reviewSaving.collectAsStateWithLifecycle()
+    val reviewMessage by viewModel.reviewMessage.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    reviewMessage?.let { message -> LaunchedEffect(message) { Toast.makeText(context, message, Toast.LENGTH_LONG).show(); viewModel.dismissReviewMessage() } }
     var cardView by remember { mutableStateOf(false) }
     var calendarView by remember { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 100.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -44,7 +50,7 @@ fun TradeListScreen(viewModel: TradesViewModel, onOpenTrade: (String) -> Unit, o
             }
         }
         if (state.loading) item { CircularProgressIndicator() }
-        if (!state.loading && calendarView) item { JournalCalendar(state.groups.flatMap { it.trades }, state.currency, state.hideAmounts, onOpenTrade) }
+        if (!state.loading && calendarView) item { JournalCalendar(state.groups.flatMap { it.trades }, state.currency, state.hideAmounts, onOpenTrade, state.dailyWentWell, state.dailyImprove, state.profileReady, reviewSaving, viewModel::saveReview) }
         if (!calendarView && !state.loading && state.shown == 0) item { LedgerCard { Text("Nothing here yet.", style = MaterialTheme.typography.titleMedium); Text("Add a trade or adjust your filters.", color = TextSecondary); TextButton(onClick = onNewTrade) { Text("New trade →") } } }
         if (!calendarView) state.groups.forEach { group ->
             item { Eyebrow(group.header) }

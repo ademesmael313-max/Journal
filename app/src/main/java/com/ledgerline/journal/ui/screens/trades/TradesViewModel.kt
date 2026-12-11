@@ -1,6 +1,7 @@
 package com.ledgerline.journal.ui.screens.trades
 
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
 import com.ledgerline.journal.data.model.Outcome
 import com.ledgerline.journal.data.model.Trade
 import com.ledgerline.journal.data.model.TradeSession
@@ -66,6 +67,9 @@ data class TradesUiState(
     val strategies: List<String> = emptyList(),
     val currency: String = "USD",
     val hideAmounts: Boolean = false,
+    val dailyWentWell: Map<String, String> = emptyMap(),
+    val dailyImprove: Map<String, String> = emptyMap(),
+    val profileReady: Boolean = false,
 ) {
     companion object {
         val Empty = TradesUiState()
@@ -118,6 +122,9 @@ class TradesViewModel(
             strategies = all.map { it.strategy }.filter { it.isNotBlank() }.distinct().sorted(),
             currency = prof.currency,
             hideAmounts = prof.hideAmounts,
+            dailyWentWell = prof.dailyWentWell,
+            dailyImprove = prof.dailyImprove,
+            profileReady = p != null,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TradesUiState.Empty)
 
@@ -138,6 +145,25 @@ class TradesViewModel(
         ResultFilter.LOSSES -> t.isClosed && t.result == Outcome.LOSS
         ResultFilter.OPEN -> t.isOpen
         ResultFilter.OFF_PLAN -> !t.followedPlan
+    }
+
+    private val _reviewSaving = MutableStateFlow(false)
+    val reviewSaving: StateFlow<Boolean> = _reviewSaving
+    private val _reviewMessage = MutableStateFlow<String?>(null)
+    val reviewMessage: StateFlow<String?> = _reviewMessage
+
+    fun dismissReviewMessage() { _reviewMessage.value = null }
+
+    fun saveReview(date: java.time.LocalDate, wentWell: String, improve: String) {
+        if (_reviewSaving.value || profile.value == null) return
+        _reviewSaving.value = true
+        viewModelScope.launch {
+            profileRepository.saveDailyReview(date.toString(), wentWell.trim(), improve.trim()).fold(
+                onSuccess = { _reviewMessage.value = "Daily review saved" },
+                onFailure = { _reviewMessage.value = it.message ?: "Could not save daily review" },
+            )
+            _reviewSaving.value = false
+        }
     }
 
     /* ------------------------------ filter actions ------------------------------ */
