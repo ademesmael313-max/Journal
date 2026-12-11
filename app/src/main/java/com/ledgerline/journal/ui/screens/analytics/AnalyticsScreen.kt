@@ -1,5 +1,7 @@
 package com.ledgerline.journal.ui.screens.analytics
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -30,9 +32,26 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel, onOpenJournal: () -> Unit) {
             InfoRow("Followed plan", Format.percent(stats.disciplineRate * 100.0))
             InfoRow("Current streak", stats.streakLabel)
         }
-        if (stats.byStrategy.isNotEmpty()) {
-            Text("By strategy", style = MaterialTheme.typography.titleLarge)
-            stats.byStrategy.take(8).forEach { bucket -> LedgerCard { InfoRow(bucket.label, if (state.profile.hideAmounts) "••••" else Format.moneySigned(bucket.pnl, state.currency)); Text("${bucket.trades} trades · ${Format.percent(bucket.winRate * 100.0)} wins", color = TextSecondary) } }
+        Text("Strategy insights", style = MaterialTheme.typography.titleLarge)
+        Text("Closed trades grouped by their strategy label. Small samples can be misleading.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+        if (!state.loading && stats.byStrategy.isEmpty()) {
+            LedgerCard { Text("No strategy results yet", style = MaterialTheme.typography.titleMedium); Text("Add a strategy to a closed trade to see its performance here.", color = TextSecondary) }
+        }
+        stats.byStrategy.forEach { bucket ->
+            val animatedRate by animateFloatAsState(bucket.winRate.coerceIn(0f, 1f), tween(700), label = "strategy win rate")
+            LedgerCard {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(bucket.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    Text(if (state.profile.hideAmounts) "••••" else Format.moneySigned(bucket.pnl, state.currency), color = pnlColor(bucket.pnl), style = MaterialTheme.typography.titleMedium)
+                }
+                Spacer(Modifier.height(8.dp))
+                Text("${bucket.trades} closed · ${bucket.wins} wins / ${bucket.losses} losses", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                Text("Win rate ${Format.percent(bucket.winRate * 100.0)}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(6.dp))
+                LinearProgressIndicator(progress = animatedRate, modifier = Modifier.fillMaxWidth().height(6.dp), color = Signal, trackColor = SurfaceHighest)
+                Spacer(Modifier.height(8.dp))
+                Text("Average trade ${if (state.profile.hideAmounts) "••••" else Format.moneySigned(bucket.avgPnl, state.currency)} · Average R ${Format.r(bucket.avgR)}", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+            }
         }
         TextButton(onClick = onOpenJournal) { Text("Open journal →") }
         Spacer(Modifier.height(30.dp))
