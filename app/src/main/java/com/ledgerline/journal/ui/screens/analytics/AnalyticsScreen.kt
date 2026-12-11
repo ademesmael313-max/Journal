@@ -32,6 +32,10 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel, onOpenJournal: () -> Unit) {
             InfoRow("Followed plan", Format.percent(stats.disciplineRate * 100.0))
             InfoRow("Current streak", stats.streakLabel)
         }
+        LedgerCard {
+            InfoRow("Expectancy", if (state.profile.hideAmounts) "••••" else Format.moneySigned(stats.expectancy, state.currency), valueColor = pnlColor(stats.expectancy))
+            InfoRow("Max drawdown", if (state.profile.hideAmounts) "••••" else "${Format.money(stats.maxDrawdown, state.currency, 0)} · ${Format.percent(stats.maxDrawdownPercent)}", valueColor = Loss)
+        }
         Text("Strategy insights", style = MaterialTheme.typography.titleLarge)
         Text("Closed trades grouped by their strategy label. Small samples can be misleading.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
         if (!state.loading && stats.byStrategy.isEmpty()) {
@@ -51,6 +55,19 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel, onOpenJournal: () -> Unit) {
                 LinearProgressIndicator(progress = animatedRate, modifier = Modifier.fillMaxWidth().height(6.dp), color = Signal, trackColor = SurfaceHighest)
                 Spacer(Modifier.height(8.dp))
                 Text("Average trade ${if (state.profile.hideAmounts) "••••" else Format.moneySigned(bucket.avgPnl, state.currency)} · Average R ${Format.r(bucket.avgR)}", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+            }
+        }
+        if (stats.byMistake.isNotEmpty()) {
+            Text("Cost of mistakes", style = MaterialTheme.typography.titleLarge)
+            Text("Money made or lost on trades that carry each mistake tag, biggest cost first.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+            LedgerCard {
+                stats.byMistake.forEach { bucket ->
+                    InfoRow(
+                        label = "${bucket.label} · ${bucket.trades} trades",
+                        value = if (state.profile.hideAmounts) "••••" else Format.moneySigned(bucket.pnl, state.currency),
+                        valueColor = pnlColor(bucket.pnl),
+                    )
+                }
             }
         }
         TextButton(onClick = onOpenJournal) { Text("Open journal →") }

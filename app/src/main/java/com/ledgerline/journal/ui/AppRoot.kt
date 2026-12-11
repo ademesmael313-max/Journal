@@ -8,6 +8,8 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.FabPosition
 import androidx.compose.material3.MaterialTheme
@@ -17,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -32,7 +35,9 @@ import androidx.navigation.navArgument
 import com.ledgerline.journal.di.AppContainer
 import com.ledgerline.journal.di.JournalViewModelFactory
 import com.ledgerline.journal.ui.components.LedgerBottomBar
+import com.ledgerline.journal.ui.components.LedgerToastHost
 import com.ledgerline.journal.ui.components.NewTradeFab
+import com.ledgerline.journal.ui.components.ToastController
 import com.ledgerline.journal.ui.navigation.Routes
 import com.ledgerline.journal.ui.navigation.navigateBottom
 import com.ledgerline.journal.ui.screens.analytics.AnalyticsScreen
@@ -51,6 +56,7 @@ import com.ledgerline.journal.ui.screens.trade.TradeEditorScreen
 import com.ledgerline.journal.ui.screens.trade.TradeEditorViewModel
 import com.ledgerline.journal.ui.screens.trades.TradeListScreen
 import com.ledgerline.journal.ui.screens.trades.TradesViewModel
+import kotlinx.coroutines.launch
 
 /**
  * Decides what the user sees: Firebase setup → Google sign-in → the journal.
@@ -90,6 +96,10 @@ fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val showBars = currentRoute in Routes.topLevel
+    val toast = remember { ToastController() }
+    val scope = rememberCoroutineScope()
+    // Kept here so a deleted trade can still be put back after the detail screen closes.
+    val tradeStore = if (guest) container.localTrades else container.tradeRepository
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -113,10 +123,11 @@ fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> 
         },
         floatingActionButtonPosition = FabPosition.End,
     ) { padding ->
+        Box(Modifier.padding(padding).fillMaxSize()) {
         NavHost(
             navController = navController,
             startDestination = Routes.HOME,
-            modifier = Modifier.padding(padding),
+            modifier = Modifier.fillMaxSize(),
             enterTransition = {
                 fadeIn(tween(220)) + scaleIn(initialScale = 0.985f, animationSpec = tween(220))
             },
@@ -206,8 +217,15 @@ fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> 
                     viewModel = vm,
                     onBack = { navController.popBackStack() },
                     onEdit = { id -> navController.navigate(Routes.edit(id)) },
+                    onDeleted = { trade ->
+                        toast.show("Trade deleted", "Undo") {
+                            scope.launch { tradeStore?.save(trade) }
+                        }
+                    },
                 )
             }
+        }
+        LedgerToastHost(toast)
         }
     }
 }

@@ -29,7 +29,7 @@ data class TradeDetailUiState(
 }
 
 sealed interface DetailEvent {
-    data class Deleted(val id: String) : DetailEvent
+    data class Deleted(val trade: Trade) : DetailEvent
     data class Duplicated(val newId: String) : DetailEvent
     data class Error(val message: String) : DetailEvent
 }
@@ -61,7 +61,7 @@ class TradeDetailViewModel(
         val trade = uiState.value.trade ?: return
         viewModelScope.launch {
             tradeRepository.delete(trade.id).fold(
-                onSuccess = { _events.send(DetailEvent.Deleted(trade.id)) },
+                onSuccess = { _events.send(DetailEvent.Deleted(trade)) },
                 onFailure = { e -> _events.send(DetailEvent.Error(e.message ?: "Could not delete the trade")) },
             )
         }

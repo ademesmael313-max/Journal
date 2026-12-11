@@ -40,6 +40,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -84,8 +87,17 @@ fun EquityCurve(
 
     val fillTop = lineColor.copy(alpha = 0.30f)
     val fillBottom = Color.Transparent
+    val description = remember(points) {
+        if (points.size < 2) {
+            "Equity curve. Not enough closed trades to draw it yet."
+        } else {
+            "Equity curve over ${points.size - 1} closed trades. " +
+                "Starts at ${Format.grouped(points.first().equity, 0)} and ends at " +
+                "${Format.grouped(points.last().equity, 0)}."
+        }
+    }
 
-    Canvas(modifier = modifier) {
+    Canvas(modifier = modifier.semantics { contentDescription = description }) {
         if (points.size < 2) {
             drawLine(
                 color = TextMuted.copy(alpha = 0.4f),
@@ -174,11 +186,22 @@ fun PnlBars(
     spacing: Dp = 6.dp,
     labelColor: Color = TextMuted,
 ) {
+    val description = remember(items) {
+        if (items.isEmpty()) {
+            "Daily profit and loss bar chart with no trades yet."
+        } else {
+            "Daily profit and loss bar chart with ${items.size} days. " +
+                "Best day ${Format.grouped(items.maxOf { it.second }, 0)}, " +
+                "worst day ${Format.grouped(items.minOf { it.second }, 0)}."
+        }
+    }
+
     Column(modifier = modifier.fillMaxWidth()) {
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(barHeight),
+                .height(barHeight)
+                .semantics { contentDescription = description },
         ) {
             if (items.isEmpty()) return@Canvas
             val maxPos = max(1.0, items.maxOf { max(0.0, it.second) })
@@ -254,7 +277,15 @@ fun WinRateRing(
     }
     val sweep by animated.asState()
 
-    Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
+    val label = caption ?: "Progress"
+    Box(
+        modifier = modifier
+            .size(size)
+            .clearAndSetSemantics {
+                contentDescription = "$label: ${Format.percent(percent * 100.0, 0)}"
+            },
+        contentAlignment = Alignment.Center,
+    ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val stroke = strokeWidth.toPx()
             val inset = stroke / 2f

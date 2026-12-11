@@ -1,5 +1,6 @@
 package com.ledgerline.journal.domain
 
+import com.ledgerline.journal.data.model.Mistake
 import com.ledgerline.journal.data.model.Outcome
 import com.ledgerline.journal.data.model.Trade
 import java.time.DayOfWeek
@@ -42,6 +43,12 @@ data class JournalStats(
     val profitFactor: Double? = null,
     val avgWin: Double = 0.0,
     val avgLoss: Double = 0.0,
+    /** Average result of one trade: (win rate × avg win) − (loss rate × avg loss). */
+    val expectancy: Double = 0.0,
+    /** Largest peak-to-trough fall of the equity curve, as a positive amount. */
+    val maxDrawdown: Double = 0.0,
+    /** The same fall as a percentage of the peak it fell from. */
+    val maxDrawdownPercent: Double = 0.0,
     val bestTrade: Trade? = null,
     val worstTrade: Trade? = null,
     val totalFees: Double = 0.0,
@@ -68,6 +75,8 @@ data class JournalStats(
     val byTimeframe: List<Bucket> = emptyList(),
     val byEmotion: List<Bucket> = emptyList(),
     val byWeekday: List<Bucket> = emptyList(),
+    /** Money per tagged mistake, worst first. A trade with two tags counts in both. */
+    val byMistake: List<Bucket> = emptyList(),
 ) {
     val isEmpty: Boolean get() = closedTrades == 0 && openTrades == 0
 
@@ -165,6 +174,26 @@ fun computeStats(
 
     val holds = closed.mapNotNull { it.holdMillis }
 
+    val expectancy = if (closed.isEmpty()) 0.0 else {
+        val rate = wins.toDouble() / closed.size
+        val avgW = if (winTrades.isEmpty()) 0.0 else grossProfit / winTrades.size
+        val avgL = if (lossTrades.isEmpty()) 0.0 else grossLoss / lossTrades.size
+        rate * avgW - (1.0 - rate) * avgL
+    }
+
+    // Largest fall from a running peak of the equity curve.
+    var peak = Double.NEGATIVE_INFINITY
+    var maxDrawdown = 0.0
+    var maxDrawdownPercent = 0.0
+    for (point in curve) {
+        if (point.equity > peak) peak = point.equity
+        val fall = peak - point.equity
+        if (fall > maxDrawdown) {
+            maxDrawdown = fall
+            maxDrawdownPercent = if (peak > 0.0) fall / peak * 100.0 else 0.0
+        }
+    }
+
     return JournalStats(
         allTrades = trades.size,
         closedTrades = closed.size,
@@ -179,6 +208,9 @@ fun computeStats(
         profitFactor = profitFactor,
         avgWin = if (winTrades.isEmpty()) 0.0 else grossProfit / winTrades.size,
         avgLoss = if (lossTrades.isEmpty()) 0.0 else grossLoss / lossTrades.size,
+        expectancy = expectancy,
+        maxDrawdown = maxDrawdown,
+        maxDrawdownPercent = maxDrawdownPercent,
         bestTrade = closed.maxByOrNull { it.pnl },
         worstTrade = closed.minByOrNull { it.pnl },
         totalFees = totalFees,
@@ -207,6 +239,7 @@ fun computeStats(
         byWeekday = buckets(closed) {
             localDate(it).dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())
         },
+        byMistake = mistakeBuckets(closed),
     )
 }
 
@@ -233,3 +266,27 @@ private fun buckets(trades: List<Trade>, key: (Trade) -> String?): List<Bucket> 
             )
         }
         .sortedByDescending { it.pnl }
+
+/** Total result per tagged mistake, biggest cost first. */
+private fun mistakeBuckets(trades: List<Trade>): List<Bucket> =
+    Mistake.all.mapNotNull { mistake ->
+        val list = trades.filter { mistake in it.mistakes }
+        if (list.isEmpty()) null else {
+            val wins = list.count { it.result == Outcome.WIN }
+            val losses = list.count { it.result == Outcome.LOSS }
+            val pnl = list.sumOf { it.pnl }
+            val rs = list.mapNotNull { it.r }
+            Bucket(
+                key = mistake.name,
+                label = mistake.short,
+                trades = list.size,
+                wins = wins,
+                losses = losses,
+                pnl = pnl,
+                winRate = wins.toFloat() / list.size,
+                avgR = rs.takeIf { it.isNotEmpty() }?.average(),
+                totalR = rs.sum(),
+                avgPnl = pnl / list.size,
+            )
+        }
+    }.sortedBy { it.pnl }

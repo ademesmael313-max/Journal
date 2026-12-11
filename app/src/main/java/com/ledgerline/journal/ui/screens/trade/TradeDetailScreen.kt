@@ -10,22 +10,28 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ledgerline.journal.data.model.Trade
 import com.ledgerline.journal.domain.*
 import com.ledgerline.journal.ui.components.*
 import com.ledgerline.journal.ui.theme.*
 import com.ledgerline.journal.util.*
 
 @Composable
-fun TradeDetailScreen(viewModel: TradeDetailViewModel, onBack: () -> Unit, onEdit: (String) -> Unit) {
+fun TradeDetailScreen(
+    viewModel: TradeDetailViewModel,
+    onBack: () -> Unit,
+    onEdit: (String) -> Unit,
+    onDeleted: (Trade) -> Unit = {},
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var confirm by remember { mutableStateOf(false) }
     LaunchedEffect(viewModel) { viewModel.events.collect { when (it) {
-        is DetailEvent.Deleted -> onBack()
+        is DetailEvent.Deleted -> { onDeleted(it.trade); onBack() }
         is DetailEvent.Duplicated -> { Toast.makeText(context, "Trade duplicated", Toast.LENGTH_SHORT).show(); onBack() }
         is DetailEvent.Error -> Toast.makeText(context, it.message, Toast.LENGTH_LONG).show()
     } } }
-    if (confirm) ConfirmDialog("Delete trade?", "This cannot be undone.", "Delete", { confirm = false; viewModel.delete() }, { confirm = false }, destructive = true)
+    if (confirm) ConfirmDialog("Delete trade?", "You can undo this for a moment.", "Delete", { confirm = false; viewModel.delete() }, { confirm = false }, destructive = true)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         LedgerTopBar("Trade details", onBack = onBack)
         if (state.loading) CircularProgressIndicator()
