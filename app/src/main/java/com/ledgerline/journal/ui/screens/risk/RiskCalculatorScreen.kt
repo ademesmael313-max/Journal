@@ -1,5 +1,8 @@
 package com.ledgerline.journal.ui.screens.risk
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -13,7 +16,7 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 
 @Composable
-fun RiskCalculatorScreen(onBack: () -> Unit) {
+fun RiskCalculatorScreen(onBack: () -> Unit, warningPercent: Double?) {
     var balance by remember { mutableStateOf("") }
     var percent by remember { mutableStateOf("1") }
     var stop by remember { mutableStateOf("") }
@@ -30,6 +33,14 @@ fun RiskCalculatorScreen(onBack: () -> Unit) {
         Text("Estimate a position from your account risk and MT5 symbol specifications.", color = TextSecondary)
         NumberField(balance, { balance = it }, "Account balance")
         NumberField(percent, { percent = it }, "Risk per trade (%)")
+        val selectedRisk = percent.toDoubleOrNull()
+        val aboveLimit = warningPercent != null && warningPercent.isFinite() && warningPercent > 0 && selectedRisk != null && selectedRisk.isFinite() && selectedRisk > warningPercent && selectedRisk <= 100
+        AnimatedVisibility(visible = aboveLimit, enter = fadeIn(), exit = fadeOut()) {
+            LedgerCard {
+                Text("Above your risk threshold", style = MaterialTheme.typography.titleMedium, color = Amber)
+                Text("Your planned risk exceeds the ${warningPercent}% threshold in Settings. This warning does not prevent trading.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+            }
+        }
         NumberField(stop, { stop = it }, "Stop distance (ticks)")
         NumberField(value, { value = it }, "Tick value per lot", supportingText = "In your account currency, for one tick and one lot")
         NumberField(step, { step = it }, "Lot step", supportingText = "Use your broker’s volume step")

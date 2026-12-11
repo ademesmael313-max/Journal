@@ -12,6 +12,8 @@ data class UserProfile(
     val startingBalance: Double = 10_000.0,
     /** Risk per trade, in percent of [startingBalance]. Used by the position-size helper. */
     val riskPercent: Double = 1.0,
+    /** Net realized loss warning amount; zero disables it. */
+    val dailyLossLimit: Double = 0.0,
     val currency: String = "USD",
     val defaultSymbol: String = "",
     val defaultAssetClass: AssetClass = AssetClass.CRYPTO,

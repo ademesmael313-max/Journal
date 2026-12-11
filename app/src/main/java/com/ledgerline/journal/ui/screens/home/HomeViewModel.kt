@@ -6,6 +6,11 @@ import com.ledgerline.journal.data.model.UserProfile
 import com.ledgerline.journal.data.repo.ProfileRepository
 import com.ledgerline.journal.data.repo.TradeRepository
 import com.ledgerline.journal.domain.JournalStats
+import com.ledgerline.journal.domain.DailyRisk
+import com.ledgerline.journal.domain.DailyRiskLevel
+import com.ledgerline.journal.domain.calculateDailyRisk
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.ledgerline.journal.ui.screens.JournalViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -37,6 +42,7 @@ data class HomeUiState(
     val period: DashboardPeriod = DashboardPeriod.ALL,
     val profile: UserProfile = UserProfile(),
     val stats: JournalStats = JournalStats(),
+    val dailyRisk: DailyRisk = DailyRisk(0.0, 0.0, 0.0, DailyRiskLevel.DISABLED),
     val recent: List<Trade> = emptyList(),
     val currency: String = "USD",
     val hideAmounts: Boolean = false,
@@ -52,10 +58,12 @@ class HomeViewModel(
 ) : JournalViewModel(tradeRepository, profileRepository) {
 
     private val period = MutableStateFlow(DashboardPeriod.ALL)
+    private val clock = MutableStateFlow(java.time.Instant.now())
+    init { viewModelScope.launch { while (true) { delay(30_000); clock.value = java.time.Instant.now() } } }
 
     fun setPeriod(value: DashboardPeriod) { period.value = value }
 
-    val uiState: StateFlow<HomeUiState> = combine(trades, profile, period) { list, p, selected ->
+    val uiState: StateFlow<HomeUiState> = combine(trades, profile, period, clock) { list, p, selected, now ->
         val safeList = list.orEmpty()
         val prof = p ?: UserProfile()
         val filtered = filterDashboardTrades(safeList, selected)
@@ -64,6 +72,7 @@ class HomeViewModel(
             period = selected,
             profile = prof,
             stats = statsFor(filtered, prof),
+            dailyRisk = calculateDailyRisk(safeList, prof.dailyLossLimit, now.atZone(java.time.ZoneId.systemDefault()).toLocalDate(), java.time.ZoneId.systemDefault()),
             recent = filtered.sortedByDescending { it.entryTime }.take(5),
             currency = prof.currency,
             hideAmounts = prof.hideAmounts,
