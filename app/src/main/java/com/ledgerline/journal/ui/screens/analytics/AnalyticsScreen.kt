@@ -17,12 +17,39 @@ import com.ledgerline.journal.util.Format
 @Composable
 fun AnalyticsScreen(viewModel: AnalyticsViewModel, onOpenJournal: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val ai by viewModel.aiReview.collectAsStateWithLifecycle()
     val stats = state.stats
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Eyebrow("THE BIG PICTURE", color = Signal)
         Text("Insights", style = MaterialTheme.typography.headlineMedium)
         Text("Patterns worth paying attention to.", color = TextSecondary)
         if (state.loading) CircularProgressIndicator()
+        LedgerCard {
+            Text("Weekly AI review", style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.height(4.dp))
+            Text("Review the last 7 calendar days using aggregate closed-trade results. No notes, symbols, screenshots or trade IDs are sent.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+            Spacer(Modifier.height(8.dp))
+            SecondaryButton("Preview data for AI review", viewModel::previewWeeklyReview, enabled = !state.loading && !ai.loading)
+            ai.preview?.let { summary ->
+                Spacer(Modifier.height(12.dp))
+                Text("Data sent to Google Gemini through your Firebase project", style = MaterialTheme.typography.titleSmall)
+                Text("${summary.start} to ${summary.end} · ${summary.currency}", color = TextSecondary)
+                Text("Closed: ${summary.closed} · Wins: ${summary.wins} · Losses: ${summary.losses} · Flat: ${summary.flat}", color = TextSecondary)
+                Text("Net P&L: ${if (state.profile.hideAmounts) "••••" else Format.moneySigned(summary.net, summary.currency)} · Followed plan: ${summary.planFollowed}", color = TextSecondary)
+                if (state.profile.hideAmounts) Text("Your net P&L is hidden here but will still be sent.", color = Amber, style = MaterialTheme.typography.bodySmall)
+                Text("Amounts and counts above will be sent. The service is limited to three requests per UTC day, including unsuccessful requests. Responses are not stored by the app. Provider processing and charges may apply.", color = TextMuted, style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(8.dp))
+                PrimaryButton("Send data and generate", viewModel::generateWeeklyReview, enabled = !ai.loading, loading = ai.loading)
+                TextButton(onClick = viewModel::cancelWeeklyReview, enabled = !ai.loading) { Text("Cancel") }
+            }
+            ai.error?.let { Text(it, color = Loss, style = MaterialTheme.typography.bodySmall) }
+            ai.output?.let { text ->
+                Spacer(Modifier.height(12.dp))
+                Text("AI-generated review", style = MaterialTheme.typography.titleMedium)
+                Text(text, color = TextSecondary)
+                Text("AI can be wrong. Check the data and do not treat this as financial advice.", color = TextMuted, style = MaterialTheme.typography.bodySmall)
+            }
+        }
         ChartFrame("Equity curve", subtitle = "Based on closed trades") { EquityCurve(stats.equityCurve, Modifier.fillMaxWidth().height(150.dp)) }
         LedgerCard {
             InfoRow("Closed trades", "${stats.closedTrades}")
