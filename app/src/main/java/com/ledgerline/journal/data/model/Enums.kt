@@ -95,3 +95,6 @@ enum class Outcome(val label: String) {
         }
     }
 }
+
+/** Optional context captured at the time of the trade. */
+enum class MarketCondition(val label: String) { TRENDING("Trending"), RANGING("Ranging"), CHOPPY("Choppy") }

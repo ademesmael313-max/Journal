@@ -3,6 +3,7 @@ package com.ledgerline.journal.ui.screens.trade
 import androidx.lifecycle.viewModelScope
 import com.ledgerline.journal.data.model.AssetClass
 import com.ledgerline.journal.data.model.Emotion
+import com.ledgerline.journal.data.model.MarketCondition
 import com.ledgerline.journal.data.model.Mistake
 import com.ledgerline.journal.data.model.Side
 import com.ledgerline.journal.data.model.Trade
@@ -54,6 +55,12 @@ data class TradeForm(
     val setup: String = "",
     val tags: List<String> = emptyList(),
     val emotion: Emotion? = null,
+    val emotionAfter: Emotion? = null,
+    val marketCondition: MarketCondition? = null,
+    val focusLevel: String = "",
+    val sleepHours: String = "",
+    val wentWell: String = "",
+    val wentWrong: String = "",
     val mistakes: Set<Mistake> = emptySet(),
     val followedPlan: Boolean = true,
     val rating: Int = 3,
@@ -220,6 +227,8 @@ class TradeEditorViewModel(
         if (original?.brokerNetPnl != null && (form.symbol.trim().uppercase() != original.symbol.trim().uppercase() || form.side != original.side || form.qty != original.quantity || form.entry != original.entryPrice || form.exit != original.exitPrice || form.fee != original.fees || form.entryTime != original.entryTime || form.exitTime != original.exitTime)) {
             put("save", "Broker-reported trades cannot have execution details changed. You can edit journal notes and tags.")
         }
+        if (form.focusLevel.isNotBlank() && form.focusLevel.toIntOrNull()?.let { it in 1..10 } != true) put("focusLevel", "Enter a whole number from 1 to 10")
+        if (form.sleepHours.isNotBlank() && form.sleepHours.toDoubleOrNull()?.let { it.isFinite() && it in 0.0..24.0 } != true) put("sleepHours", "Enter hours between 0 and 24")
         if (form.symbol.isBlank()) put("symbol", "Add the instrument you traded")
         val entry = form.entry
         if (entry == null || !entry.isFinite() || entry <= 0.0) put("entryPrice", "Entry price must be above zero")
@@ -275,6 +284,12 @@ class TradeEditorViewModel(
             setup = form.setup,
             tags = form.tags,
             emotion = form.emotion,
+            emotionAfter = form.emotionAfter,
+            marketCondition = form.marketCondition,
+            focusLevel = form.focusLevel.toIntOrNull(),
+            sleepHours = form.sleepHours.toDoubleOrNull(),
+            wentWell = form.wentWell.trim(),
+            wentWrong = form.wentWrong.trim(),
             mistakes = form.mistakes.toList(),
             followedPlan = form.followedPlan,
             rating = form.rating.coerceIn(1, 5),
@@ -321,6 +336,12 @@ class TradeEditorViewModel(
         setup = t.setup,
         tags = t.tags,
         emotion = t.emotion,
+        emotionAfter = t.emotionAfter,
+        marketCondition = t.marketCondition,
+        focusLevel = t.focusLevel?.toString().orEmpty(),
+        sleepHours = t.sleepHours?.toString().orEmpty(),
+        wentWell = t.wentWell,
+        wentWrong = t.wentWrong,
         mistakes = t.mistakes.toSet(),
         followedPlan = t.followedPlan,
         rating = t.rating,

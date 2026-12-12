@@ -53,9 +53,14 @@ fun TradeDetailScreen(
             Text("The process", style = MaterialTheme.typography.titleLarge)
             LedgerCard {
                 InfoRow("Strategy", t.strategy.ifBlank { "—" }); InfoRow("Setup", t.setup.ifBlank { "—" }); InfoRow("Session", t.session.label)
-                InfoRow("Emotion", t.emotion?.label ?: "—"); InfoRow("Followed plan", if (t.followedPlan) "Yes" else "No")
+                InfoRow("Market condition", t.marketCondition?.label ?: "—")
+                InfoRow("Emotion before", t.emotion?.label ?: "—"); InfoRow("Emotion after", t.emotionAfter?.label ?: "—")
+                InfoRow("Focus", t.focusLevel?.let { "$it / 10" } ?: "—"); InfoRow("Sleep", t.sleepHours?.let { "$it hours" } ?: "—")
+                InfoRow("Followed plan", if (t.followedPlan) "Yes" else "No")
                 InfoRow("Execution", "${t.rating}/5"); InfoRow("Mistakes", t.mistakes.joinToString { it.short }.ifBlank { "—" })
                 InfoRow("Tags", t.tags.joinToString().ifBlank { "—" })
+                if (t.wentWell.isNotBlank()) { Spacer(Modifier.height(12.dp)); Text("WHAT WENT WELL", color = TextMuted); Text(t.wentWell) }
+                if (t.wentWrong.isNotBlank()) { Spacer(Modifier.height(12.dp)); Text("WHAT WENT WRONG", color = TextMuted); Text(t.wentWrong) }
                 if (t.notes.isNotBlank()) { Spacer(Modifier.height(12.dp)); Text("NOTES", color = TextMuted); Text(t.notes) }
             }
             if (t.checklistRules.isNotEmpty()) {

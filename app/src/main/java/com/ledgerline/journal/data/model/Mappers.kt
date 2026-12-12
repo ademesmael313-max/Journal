@@ -83,6 +83,8 @@ fun Trade.toDocument(): Map<String, Any> = buildMap {
     put("followedPlan", followedPlan)
     put("rating", rating)
     put("notes", notes)
+    put("wentWell", wentWell)
+    put("wentWrong", wentWrong)
     put("createdAt", createdAt)
     put("updatedAt", updatedAt)
     screenshotUri?.let { put("screenshotUri", it) }
@@ -92,6 +94,10 @@ fun Trade.toDocument(): Map<String, Any> = buildMap {
     takeProfit?.let { put("takeProfit", it) }
     exitTime?.let { put("exitTime", it) }
     emotion?.let { put("emotion", it.name) }
+    emotionAfter?.let { put("emotionAfter", it.name) }
+    marketCondition?.let { put("marketCondition", it.name) }
+    focusLevel?.let { put("focusLevel", it) }
+    sleepHours?.let { put("sleepHours", it) }
 }
 
 fun tradeFromDocument(id: String, data: Map<String, Any?>): Trade = Trade(
@@ -116,6 +122,12 @@ fun tradeFromDocument(id: String, data: Map<String, Any?>): Trade = Trade(
     setup = data.str("setup"),
     tags = data.strList("tags"),
     emotion = data.enumOrNull<Emotion>("emotion"),
+    emotionAfter = data.enumOrNull<Emotion>("emotionAfter"),
+    marketCondition = data.enumOrNull<MarketCondition>("marketCondition"),
+    focusLevel = (data["focusLevel"] as? Number)?.toInt()?.takeIf { it in 1..10 },
+    sleepHours = data.numOrNull("sleepHours")?.takeIf { it.isFinite() && it in 0.0..24.0 },
+    wentWell = data.str("wentWell"),
+    wentWrong = data.str("wentWrong"),
     mistakes = data.enumList<Mistake>("mistakes"),
     followedPlan = data.bool("followedPlan", true),
     rating = data.int("rating", 3).coerceIn(1, 5),

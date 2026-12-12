@@ -1,5 +1,7 @@
 package com.ledgerline.journal.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -49,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.ImeAction
@@ -320,6 +323,7 @@ fun LedgerFilterChip(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
 ) {
+    val chipScale by animateFloatAsState(if (selected) 1f else 0.97f, spring(dampingRatio = 0.7f, stiffness = 450f), label = "chip selection")
     FilterChip(
         selected = selected,
         onClick = onClick,
@@ -335,7 +339,7 @@ fun LedgerFilterChip(
             }
         },
         shape = RoundedCornerShape(100.dp),
-        modifier = modifier,
+        modifier = modifier.scale(chipScale),
         colors = FilterChipDefaults.filterChipColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             labelColor = TextSecondary,
