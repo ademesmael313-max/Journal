@@ -28,6 +28,8 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel, onOpenJournal: () -> Unit) {
             InfoRow("Closed trades", "${stats.closedTrades}")
             InfoRow("Win rate", Format.percent(stats.winRate * 100.0))
             InfoRow("Profit factor", Format.ratio(stats.profitFactor))
+            InfoRow("Avg win / avg loss", if (state.profile.hideAmounts) "••••" else if (stats.closedTrades == 0) "—" else "${Format.money(stats.avgWin, state.currency)} / ${Format.money(stats.avgLoss, state.currency)}")
+            InfoRow("Avg win / loss ratio", if (stats.avgLoss > 0) Format.ratio(stats.avgWin / stats.avgLoss) else "—")
             InfoRow("Average R", Format.r(stats.avgR))
             InfoRow("Followed plan", Format.percent(stats.disciplineRate * 100.0))
             InfoRow("Current streak", stats.streakLabel)
@@ -58,8 +60,8 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel, onOpenJournal: () -> Unit) {
             }
         }
         if (stats.byMistake.isNotEmpty()) {
-            Text("Cost of mistakes", style = MaterialTheme.typography.titleLarge)
-            Text("Money made or lost on trades that carry each mistake tag, biggest cost first.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+            Text("Net results on tagged trades", style = MaterialTheme.typography.titleLarge)
+            Text("Net results by tag; trades may have multiple tags. Tags do not establish causation.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
             LedgerCard {
                 stats.byMistake.forEach { bucket ->
                     InfoRow(
@@ -69,6 +71,34 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel, onOpenJournal: () -> Unit) {
                     )
                 }
             }
+        }
+        if (state.hours.isNotEmpty()) {
+            Text("Entry hour", style = MaterialTheme.typography.titleLarge)
+            Text("Closed-trade net P&L by entry hour · device time zone", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+            val largest = state.hours.maxOf { kotlin.math.abs(it.pnl) }.coerceAtLeast(0.01)
+            state.hours.forEach { hour ->
+                val progress by animateFloatAsState((kotlin.math.abs(hour.pnl) / largest).toFloat().coerceIn(0f, 1f), tween(700), label = "hour performance")
+                LedgerCard {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("${hour.hour.toString().padStart(2, '0')}:00 · ${hour.count} trades", style = MaterialTheme.typography.bodyMedium)
+                        Text(if (state.profile.hideAmounts) "••••" else Format.moneySigned(hour.pnl, state.currency), color = pnlColor(hour.pnl))
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    LinearProgressIndicator(progress = progress, modifier = Modifier.fillMaxWidth().height(6.dp), color = pnlColor(hour.pnl), trackColor = SurfaceHighest)
+                }
+            }
+        }
+        if (stats.byWeekday.isNotEmpty()) {
+            Text("Day of week", style = MaterialTheme.typography.titleLarge)
+            stats.byWeekday.forEach { bucket -> LedgerCard { InfoRow(bucket.label, if (state.profile.hideAmounts) "••••" else Format.moneySigned(bucket.pnl, state.currency)); Text("${bucket.trades} closed trades", color = TextSecondary, style = MaterialTheme.typography.bodySmall) } }
+        }
+        if (state.mistakeLosses.isNotEmpty()) {
+            Text("Losses on tagged trades", style = MaterialTheme.typography.titleLarge)
+            Text("Losses only; tags can overlap. This does not prove a mistake caused the loss.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+            state.mistakeLosses.forEach { loss -> LedgerCard {
+                InfoRow(loss.mistake.label, if (state.profile.hideAmounts) "••••" else Format.money(loss.loss, state.currency))
+                Text("${loss.count} losing trades", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+            } }
         }
         TextButton(onClick = onOpenJournal) { Text("Open journal →") }
         Spacer(Modifier.height(30.dp))

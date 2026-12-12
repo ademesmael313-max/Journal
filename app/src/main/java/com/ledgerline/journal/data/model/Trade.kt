@@ -28,6 +28,12 @@ data class Trade(
     val setup: String = "",
     val tags: List<String> = emptyList(),
     val emotion: Emotion? = null,
+    val emotionAfter: Emotion? = null,
+    val marketCondition: MarketCondition? = null,
+    val focusLevel: Int? = null,
+    val sleepHours: Double? = null,
+    val wentWell: String = "",
+    val wentWrong: String = "",
     val mistakes: List<Mistake> = emptyList(),
     val followedPlan: Boolean = true,
     /** Self-rated execution quality, 1 (poor) .. 5 (textbook). */

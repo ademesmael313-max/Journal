@@ -49,6 +49,9 @@ fun TradeEditorScreen(viewModel: TradeEditorViewModel, onBack: () -> Unit, onSav
         }
         Eyebrow("02 / THE PROCESS", color = Signal)
         LedgerTextField(f.strategy, { v -> viewModel.update { it.copy(strategy = v) } }, "Strategy")
+        if (state.profile.strategies.isNotEmpty()) {
+            OptionPicker("Choose strategy", state.profile.strategies, f.strategy.takeIf { it in state.profile.strategies }, { it }, { v -> v?.let { selected -> viewModel.update { it.copy(strategy = selected) } } }, allowClear = false)
+        }
         if (state.profile.playbook.isNotEmpty()) {
             var model by remember { mutableStateOf<String?>(null) }
             OptionPicker("Playbook model", state.profile.playbook.keys.sorted(), model, { it }, { model = it }, allowClear = true)
@@ -68,8 +71,17 @@ fun TradeEditorScreen(viewModel: TradeEditorViewModel, onBack: () -> Unit, onSav
             }
         }
         LedgerTextField(f.setup, { v -> viewModel.update { it.copy(setup = v) } }, "Setup")
+        if (state.profile.setups.isNotEmpty()) {
+            OptionPicker("Choose setup", state.profile.setups, f.setup.takeIf { it in state.profile.setups }, { it }, { v -> v?.let { selected -> viewModel.update { it.copy(setup = selected) } } }, allowClear = false)
+        }
         OptionPicker("Session", TradeSession.entries, f.session, { it.label }, { v -> v?.let { viewModel.update { form -> form.copy(session = it) } } }, allowClear = false)
-        OptionPicker("Emotion", Emotion.entries, f.emotion, { "${it.emoji} ${it.label}" }, { v -> viewModel.update { it.copy(emotion = v) } })
+        OptionPicker("Market condition", MarketCondition.entries, f.marketCondition, { it.label }, { v -> viewModel.update { it.copy(marketCondition = v) } })
+        OptionPicker("Emotion before", Emotion.entries, f.emotion, { "${it.emoji} ${it.label}" }, { v -> viewModel.update { it.copy(emotion = v) } })
+        OptionPicker("Emotion after", Emotion.entries, f.emotionAfter, { "${it.emoji} ${it.label}" }, { v -> viewModel.update { it.copy(emotionAfter = v) } })
+        NumberField(f.focusLevel, { v -> viewModel.update { it.copy(focusLevel = v) } }, "Focus (1–10, optional)", isError = state.errors.containsKey("focusLevel"), supportingText = state.errors["focusLevel"])
+        NumberField(f.sleepHours, { v -> viewModel.update { it.copy(sleepHours = v) } }, "Sleep hours (optional)", isError = state.errors.containsKey("sleepHours"), supportingText = state.errors["sleepHours"])
+        LedgerTextField(f.wentWell, { v -> viewModel.update { it.copy(wentWell = v.take(4000)) } }, "What went well?", singleLine = false, minLines = 2)
+        LedgerTextField(f.wentWrong, { v -> viewModel.update { it.copy(wentWrong = v.take(4000)) } }, "What went wrong?", singleLine = false, minLines = 2)
         SwitchRow("Followed my plan", f.followedPlan, { v -> viewModel.update { it.copy(followedPlan = v) } })
         Text("Execution rating", style = MaterialTheme.typography.titleSmall)
         StarRating(f.rating, { v -> viewModel.update { it.copy(rating = v) } })
