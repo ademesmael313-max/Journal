@@ -40,6 +40,7 @@ import com.ledgerline.journal.ui.components.NewTradeFab
 import com.ledgerline.journal.ui.components.ToastController
 import com.ledgerline.journal.ui.navigation.Routes
 import com.ledgerline.journal.ui.navigation.navigateBottom
+import com.ledgerline.journal.ui.screens.charts.ChartsScreen
 import com.ledgerline.journal.ui.screens.analytics.AnalyticsScreen
 import com.ledgerline.journal.ui.screens.analytics.AnalyticsViewModel
 import com.ledgerline.journal.ui.screens.auth.FirebaseSetupScreen
@@ -147,7 +148,12 @@ fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> 
                     onOpenAnalytics = { navController.navigateBottom(Routes.ANALYTICS) },
                     onOpenSessions = { navController.navigate(Routes.SESSIONS) },
                     onOpenRisk = { navController.navigate(Routes.RISK) },
+                    onOpenCharts = { navController.navigate(Routes.CHARTS) },
                 )
+            }
+
+            composable(Routes.CHARTS) {
+                ChartsScreen(onBack = { navController.popBackStack() })
             }
 
             composable(Routes.RISK) {
