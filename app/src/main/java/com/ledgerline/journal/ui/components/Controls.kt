@@ -52,6 +52,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.ImeAction
@@ -371,15 +377,22 @@ fun <T> OptionPicker(
     clearLabel: String = "Not set",
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
+    var anchorWidth by remember { mutableStateOf(0) }
+    val density = LocalDensity.current
+    val arrowRotation by animateFloatAsState(if (expanded) 180f else 0f, spring(dampingRatio = 0.8f, stiffness = 400f), label = "picker arrow")
 
-    Box(modifier = modifier) {
+    // Keep the popup in the anchor's layout tree: Material's DropdownMenu computes its
+    // position and animation transform origin from this Box, including screen-edge flipping.
+    Box(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .onSizeChanged { anchorWidth = it.width }
                 .clip(RoundedCornerShape(14.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerLow)
                 .border(1.dp, OutlineStrong, RoundedCornerShape(14.dp))
-                .clickable { expanded = true }
+                .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
+                .clickable(role = Role.Button) { expanded = !expanded }
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -393,13 +406,15 @@ fun <T> OptionPicker(
                     maxLines = 1,
                 )
             }
-            Icon(Icons.Rounded.ExpandMore, contentDescription = "Choose $label", tint = TextSecondary)
+            Icon(Icons.Rounded.ExpandMore, contentDescription = null, modifier = Modifier.rotate(arrowRotation), tint = TextSecondary)
         }
 
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            modifier = Modifier
+                .then(if (anchorWidth > 0) Modifier.width(with(density) { anchorWidth.toDp() }) else Modifier)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         ) {
             if (allowClear) {
                 DropdownMenuItem(

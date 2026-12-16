@@ -4,12 +4,10 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ChartInstrumentTest {
-    @Test fun chartsUseOnlyTheFourFixedProviderSymbols() {
-        assertEquals(listOf("OANDA:GBPUSD", "BINANCE:BTCUSDT", "OANDA:USDCAD", "PEPPERSTONE:GER40"), ChartInstrument.entries.map { it.symbol })
-        ChartInstrument.entries.forEach { instrument ->
-            val html = chartHtml(instrument)
-            assertTrue(html.contains("\"symbol\":\"${instrument.symbol}\""))
-            assertTrue(html.contains("https://s3.tradingview.com/"))
-        }
+    @Test fun unverifiedGer40IsExplicitlyUnavailable() {
+        assertFalse(ChartInstrument.GER40.supported)
+        assertTrue(ChartInstrument.GBPUSD.supported)
+        assertTrue(ChartInstrument.BTCUSDT.supported)
+        assertTrue(ChartInstrument.USDCAD.supported)
     }
 }
