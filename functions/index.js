@@ -39,3 +39,34 @@ exports.weeklyReview = onCall({ region: 'us-central1', secrets: [apiKey], timeou
     throw new HttpsError('unavailable', 'AI review is unavailable. Please try again later.');
   }
 });
+
+const marketKey = defineSecret('TWELVEDATA_API_KEY');
+const { requestConfig, parseSeries } = require('./market');
+exports.marketSeries = onCall({ region: 'us-central1', secrets: [marketKey], timeoutSeconds: 20, maxInstances: 3 }, async request => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in to use market charts.');
+  let config;
+  try { config = requestConfig(request.data); } catch (e) { throw new HttpsError('invalid-argument', e.message); }
+  const db = getFirestore();
+  const limit = db.collection('_marketRateLimits').doc(request.auth.uid);
+  const hour = Math.floor(Date.now() / 3600000);
+  await db.runTransaction(async tx => {
+    const data = (await tx.get(limit)).data() || {};
+    const count = data.hour === hour ? data.count || 0 : 0;
+    if (count >= 90) throw new HttpsError('resource-exhausted', 'Chart request limit reached. Try again later.');
+    tx.set(limit, { hour, count: count + 1 });
+  });
+  try {
+    const url = new URL('https://api.twelvedata.com/time_series');
+    url.searchParams.set('symbol', config.symbol);
+    url.searchParams.set('interval', config.interval);
+    url.searchParams.set('timezone', 'UTC');
+    url.searchParams.set('outputsize', '80');
+    if (config.exchange) url.searchParams.set('exchange', config.exchange);
+    const response = await fetch(url, { headers: { Authorization: `apikey ${marketKey.value()}` }, signal: AbortSignal.timeout(14000) });
+    if (!response.ok) throw Error('Market provider request failed.');
+    const points = parseSeries(await response.json(), config);
+    return { points, source: config.label, symbol: config.symbol, interval: config.interval, fetchedAt: Date.now() };
+  } catch (_) {
+    throw new HttpsError('unavailable', 'Market data unavailable. Check provider configuration, entitlement, or connection.');
+  }
+});
