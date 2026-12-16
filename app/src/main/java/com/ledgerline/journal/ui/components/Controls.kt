@@ -1,5 +1,8 @@
 package com.ledgerline.journal.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -7,6 +10,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,6 +23,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
@@ -55,6 +62,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -286,36 +294,48 @@ fun <T> SegmentedControl(
     modifier: Modifier = Modifier,
     height: Dp = 44.dp,
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .padding(3.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    if (options.isEmpty()) return
+    val selectedIndex = options.indexOf(selected)
+    val transition = updateTransition(targetState = selectedIndex.coerceAtLeast(0), label = "segmented pill")
+    // Edges use different springs in each direction: the leading edge moves first.
+    val start by transition.animateFloat(transitionSpec = {
+        spring(dampingRatio = 1f, stiffness = if (targetState < initialState) 650f else 180f)
+    }, label = "pill start") { it.toFloat() }
+    val end by transition.animateFloat(transitionSpec = {
+        spring(dampingRatio = 1f, stiffness = if (targetState > initialState) 650f else 180f)
+    }, label = "pill end") { it.toFloat() + 1f }
+
+    BoxWithConstraints(
+        modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerLow).padding(3.dp)
+            .selectableGroup(),
     ) {
-        options.forEach { option ->
-            val isSelected = option == selected
+        val segmentWidth = maxWidth / options.size
+        if (selectedIndex >= 0) {
+            val left = start.coerceIn(0f, options.size.toFloat())
+            val right = end.coerceIn(left, options.size.toFloat())
             Box(
-                modifier = Modifier
-                    .weight(1f)
+                Modifier.offset(x = segmentWidth * left)
+                    .width(segmentWidth * (right - left))
                     .height(height - 6.dp)
                     .clip(RoundedCornerShape(11.dp))
-                    .background(if (isSelected) Signal.copy(alpha = 0.22f) else Color.Transparent)
-                    .border(
-                        width = 1.dp,
-                        color = if (isSelected) Signal.copy(alpha = 0.55f) else Color.Transparent,
-                        shape = RoundedCornerShape(11.dp),
-                    )
-                    .clickable { onSelect(option) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = label(option),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (isSelected) White else TextSecondary,
-                    maxLines = 1,
-                )
+                    .background(Signal.copy(alpha = 0.22f))
+                    .border(1.dp, Signal.copy(alpha = 0.55f), RoundedCornerShape(11.dp))
+                    .testTag("segmented-indicator"),
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            options.forEach { option ->
+                val isSelected = option == selected
+                val textColor by animateColorAsState(if (isSelected) White else TextSecondary, label = "segment text")
+                Box(
+                    modifier = Modifier.weight(1f).height(height - 6.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(option) }),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(label(option), style = MaterialTheme.typography.labelLarge, color = textColor, maxLines = 1)
+                }
             }
         }
     }
