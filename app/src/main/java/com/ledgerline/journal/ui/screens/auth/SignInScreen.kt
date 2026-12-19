@@ -34,6 +34,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.ledgerline.journal.ui.components.PrimaryButton
+import com.ledgerline.journal.ui.components.SegmentedControl
 import com.ledgerline.journal.ui.theme.OutlineStrong
 import com.ledgerline.journal.ui.theme.SurfaceHigh
 import com.ledgerline.journal.ui.theme.TextPrimary
@@ -160,27 +161,12 @@ fun SignInScreen(
             Spacer(Modifier.height(24.dp))
 
             LedgerCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(18.dp)) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(SurfaceHigh)
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    AuthModeTab(
-                        label = "Sign in",
-                        selected = !isCreateAccount,
-                        onClick = { isCreateAccount = false; error = null },
-                        modifier = Modifier.weight(1f),
-                    )
-                    AuthModeTab(
-                        label = "Create account",
-                        selected = isCreateAccount,
-                        onClick = { isCreateAccount = true; error = null },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+                SegmentedControl(
+                    options = listOf(false, true),
+                    selected = isCreateAccount,
+                    label = { if (it) "Create account" else "Sign in" },
+                    onSelect = { isCreateAccount = it; error = null },
+                )
 
                 Spacer(Modifier.height(14.dp))
 
@@ -432,29 +418,6 @@ private fun friendlyMessage(e: Throwable): String = when {
     e is ApiException -> "Google sign-in failed (code ${e.statusCode})"
     e.message?.contains("network", ignoreCase = true) == true -> "Network error — check your connection"
     else -> e.message ?: "Sign-in failed"
-}
-
-@Composable
-private fun AuthModeTab(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(9.dp))
-            .background(if (selected) Signal else Color.Transparent)
-            .clickable(onClick = onClick)
-            .padding(vertical = 9.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = if (selected) White else TextSecondary,
-        )
-    }
 }
 
 @Composable
