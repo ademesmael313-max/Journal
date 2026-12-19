@@ -8,6 +8,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -93,10 +95,16 @@ fun PrimaryButton(
     loading: Boolean = false,
     icon: ImageVector? = null,
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(if (pressed && enabled && !loading) 0.96f else 1f,
+        spring(dampingRatio = 0.75f, stiffness = 600f), label = "primary press")
     Button(
         onClick = onClick,
+        interactionSource = interaction,
         enabled = enabled && !loading,
         modifier = modifier
+            .scale(pressScale)
             .fillMaxWidth()
             .height(52.dp),
         shape = RoundedCornerShape(16.dp),
@@ -132,10 +140,16 @@ fun SecondaryButton(
     enabled: Boolean = true,
     icon: ImageVector? = null,
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(if (pressed && enabled) 0.96f else 1f,
+        spring(dampingRatio = 0.75f, stiffness = 600f), label = "secondary press")
     OutlinedButton(
         onClick = onClick,
+        interactionSource = interaction,
         enabled = enabled,
         modifier = modifier
+            .scale(pressScale)
             .fillMaxWidth()
             .height(52.dp),
         shape = RoundedCornerShape(16.dp),
