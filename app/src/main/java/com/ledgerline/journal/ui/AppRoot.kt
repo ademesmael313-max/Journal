@@ -6,6 +6,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
@@ -130,12 +132,20 @@ fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> 
             startDestination = Routes.HOME,
             modifier = Modifier.fillMaxSize(),
             enterTransition = {
-                fadeIn(tween(220)) + scaleIn(initialScale = 0.985f, animationSpec = tween(220))
+                if (targetState.destination.route in Routes.topLevel) fadeIn(tween(180))
+                else slideInHorizontally(tween(300)) { it }
             },
-            exitTransition = { fadeOut(tween(160)) },
-            popEnterTransition = { fadeIn(tween(220)) },
+            exitTransition = {
+                if (targetState.destination.route in Routes.topLevel) fadeOut(tween(180))
+                else scaleOut(targetScale = 0.96f, animationSpec = tween(300)) + fadeOut(tween(300), targetAlpha = 0.72f)
+            },
+            popEnterTransition = {
+                if (initialState.destination.route in Routes.topLevel) fadeIn(tween(180))
+                else scaleIn(initialScale = 0.96f, animationSpec = tween(280)) + fadeIn(tween(280), initialAlpha = 0.72f)
+            },
             popExitTransition = {
-                fadeOut(tween(180)) + scaleOut(targetScale = 0.985f, animationSpec = tween(180))
+                if (initialState.destination.route in Routes.topLevel) fadeOut(tween(180))
+                else slideOutHorizontally(tween(280)) { it }
             },
         ) {
             composable(Routes.HOME) {

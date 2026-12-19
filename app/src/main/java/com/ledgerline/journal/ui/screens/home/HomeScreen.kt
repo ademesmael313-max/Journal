@@ -1,6 +1,13 @@
 package com.ledgerline.journal.ui.screens.home
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
@@ -73,11 +80,35 @@ fun HomeScreen(viewModel: HomeViewModel, onOpenTrade: (String) -> Unit, onNewTra
             Text("Recent trades", style = MaterialTheme.typography.titleLarge)
             TextButton(onClick = onOpenJournal) { Text("See all →") }
         }
-        if (state.loading) CircularProgressIndicator() else if (state.recent.isEmpty()) {
-            LedgerCard { Text("Your first entry starts here.", style = MaterialTheme.typography.titleMedium); Text("Capture the trade and the thinking behind it.", color = TextSecondary); TextButton(onClick = onNewTrade) { Text("Add a trade →") } }
-        } else state.recent.forEach { trade -> TradeRow(trade, state.currency, state.hideAmounts) { onOpenTrade(trade.id) } }
+        Crossfade(targetState = state.loading, animationSpec = tween(250), label = "recent trades loading") { loading ->
+            if (loading) {
+                RecentTradesPlaceholder()
+            } else if (state.recent.isEmpty()) {
+                LedgerCard { Text("Your first entry starts here.", style = MaterialTheme.typography.titleMedium); Text("Capture the trade and the thinking behind it.", color = TextSecondary); TextButton(onClick = onNewTrade) { Text("Add a trade →") } }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    state.recent.forEach { trade -> TradeRow(trade, state.currency, state.hideAmounts) { onOpenTrade(trade.id) } }
+                }
+            }
+        }
         TextButton(onClick = onOpenAnalytics) { Text("Explore your insights →") }
         Spacer(Modifier.height(85.dp))
+    }
+}
+
+@Composable
+private fun RecentTradesPlaceholder() {
+    val pulse = rememberInfiniteTransition(label = "placeholder")
+    val alpha by pulse.animateFloat(initialValue = 0.35f, targetValue = 0.7f,
+        animationSpec = infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "placeholder pulse")
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        repeat(2) {
+            LedgerCard(modifier = Modifier.fillMaxWidth()) {
+                Spacer(Modifier.fillMaxWidth(0.45f).height(14.dp).background(TextMuted.copy(alpha = alpha), RoundedCornerShape(6.dp)))
+                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.fillMaxWidth(0.7f).height(10.dp).background(TextMuted.copy(alpha = alpha * 0.7f), RoundedCornerShape(6.dp)))
+            }
+        }
     }
 }
 

@@ -53,8 +53,9 @@ fun TradeListScreen(viewModel: TradesViewModel, onOpenTrade: (String) -> Unit, o
         if (!state.loading && calendarView) item { JournalCalendar(state.groups.flatMap { it.trades }, state.currency, state.hideAmounts, onOpenTrade, state.dailyWentWell, state.dailyImprove, state.profileReady, reviewSaving, viewModel::saveReview) }
         if (!calendarView && !state.loading && state.shown == 0) item { LedgerCard { Text("Nothing here yet.", style = MaterialTheme.typography.titleMedium); Text("Add a trade or adjust your filters.", color = TextSecondary); TextButton(onClick = onNewTrade) { Text("New trade →") } } }
         if (!calendarView) state.groups.forEach { group ->
-            item { Eyebrow(group.header) }
-            items(group.trades, key = { it.id }) { trade ->
+            item(key = "group:${group.header}") { Eyebrow(group.header) }
+            items(group.trades, key = { "trade:${it.id}" }) { trade ->
+                Box(Modifier.animateItem()) {
                 if (cardView) {
                     TradeRow(trade, state.currency, state.hideAmounts) { onOpenTrade(trade.id) }
                 } else {
@@ -70,6 +71,7 @@ fun TradeListScreen(viewModel: TradesViewModel, onOpenTrade: (String) -> Unit, o
                             }
                         }
                     }
+                }
                 }
             }
         }
