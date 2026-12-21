@@ -5,6 +5,9 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,11 +23,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
@@ -47,8 +52,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -68,7 +71,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -511,7 +521,8 @@ fun SwitchRow(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .clickable { onChange(!checked) }
+            .heightIn(min = 48.dp)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -522,16 +533,44 @@ fun SwitchRow(
             }
         }
         Spacer(Modifier.width(12.dp))
-        Switch(
-            checked = checked,
-            onCheckedChange = onChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = White,
-                checkedTrackColor = Signal,
-                uncheckedThumbColor = TextSecondary,
-                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                uncheckedBorderColor = OutlineStrong,
-            ),
+        LiquidSwitchIndicator(checked = checked)
+    }
+}
+
+/** Decorative indicator; interaction and switch semantics belong to the enclosing row. */
+@Composable
+private fun LiquidSwitchIndicator(checked: Boolean) {
+    val progress by animateFloatAsState(
+        targetValue = if (checked) 1f else 0f,
+        animationSpec = tween(durationMillis = 550, easing = FastOutSlowInEasing),
+        label = "liquid switch position",
+    )
+    val trackColor by animateColorAsState(
+        targetValue = if (checked) Signal else MaterialTheme.colorScheme.surfaceContainerHighest,
+        animationSpec = tween(400), label = "liquid switch track",
+    )
+    val thumbColor by animateColorAsState(
+        targetValue = if (checked) White else TextSecondary,
+        animationSpec = tween(400), label = "liquid switch thumb",
+    )
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Canvas(Modifier.size(width = 52.dp, height = 32.dp)) {
+        val radius = size.height / 2f
+        drawRoundRect(trackColor, cornerRadius = CornerRadius(radius))
+        drawRoundRect(OutlineStrong.copy(alpha = if (checked) 0.3f else 1f),
+            cornerRadius = CornerRadius(radius), style = Stroke(width = 1.dp.toPx()))
+
+        // Stretch most at mid-travel and settle circular at both ends, including reversals.
+        val stretch = kotlin.math.sin(progress * Math.PI).toFloat().coerceAtLeast(0f)
+        val xProgress = if (rtl) 1f - progress else progress
+        val centerX = radius + (size.width - size.height) * xProgress
+        val thumbRadius = 11.dp.toPx()
+        val halfWidth = thumbRadius + 3.dp.toPx() * stretch
+        val halfHeight = thumbRadius - 1.5.dp.toPx() * stretch
+        drawOval(
+            brush = Brush.verticalGradient(listOf(White.copy(alpha = 0.8f), thumbColor)),
+            topLeft = Offset(centerX - halfWidth, radius - halfHeight),
+            size = Size(halfWidth * 2f, halfHeight * 2f),
         )
     }
 }
