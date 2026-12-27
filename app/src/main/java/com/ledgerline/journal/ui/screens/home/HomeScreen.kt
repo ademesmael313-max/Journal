@@ -80,6 +80,7 @@ fun HomeScreen(viewModel: HomeViewModel, onOpenTrade: (String) -> Unit, onNewTra
             LedgerCard(modifier = Modifier.weight(1f)) { Eyebrow("AVG R"); Text(Format.r(stats.avgR), style = MaterialTheme.typography.headlineSmall); Text("risk multiple", color = TextMuted) }
             LedgerCard(modifier = Modifier.weight(1f)) { Eyebrow("PLAN FOLLOWED"); Text(Format.percent(stats.disciplineRate * 100.0), style = MaterialTheme.typography.headlineSmall); Text("trade discipline", color = TextMuted) }
         }
+        MistakeCostCard(state.mistakeLosses, state.currency, state.hideAmounts, state.loading, onOpenAnalytics)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Recent trades", style = MaterialTheme.typography.titleLarge)
             TextButton(onClick = onOpenJournal) { Text("See all →") }
@@ -97,6 +98,40 @@ fun HomeScreen(viewModel: HomeViewModel, onOpenTrade: (String) -> Unit, onNewTra
         }
         TextButton(onClick = onOpenAnalytics) { Text("Explore your insights →") }
         Spacer(Modifier.height(85.dp))
+    }
+}
+
+@Composable
+private fun MistakeCostCard(losses: List<MistakeLoss>, currency: String, hideAmounts: Boolean, loading: Boolean, onClick: () -> Unit) {
+    LedgerCard(
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { role = Role.Button },
+        onClick = onClick,
+    ) {
+        Text("Cost of mistakes", style = MaterialTheme.typography.titleLarge)
+        Text("Losses on tagged trades in this period", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+        Spacer(Modifier.height(8.dp))
+        if (loading) {
+            Text("Loading…", color = TextSecondary)
+        } else if (losses.isEmpty()) {
+            Text("No tagged losses in this period.", color = TextSecondary)
+        } else {
+            val highest = losses.first().loss
+            losses.forEach { row ->
+                Text(row.mistake.label, style = MaterialTheme.typography.titleSmall)
+                Text("${row.count} ${if (row.count == 1) "losing trade" else "losing trades"} · ${if (hideAmounts) "••••" else Format.money(row.loss, currency)}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                if (!hideAmounts) {
+                    Spacer(Modifier.height(4.dp))
+                    LinearProgressIndicator(
+                        progress = (row.loss / highest).toFloat().coerceIn(0f, 1f),
+                        modifier = Modifier.fillMaxWidth().height(6.dp),
+                        color = Loss,
+                        trackColor = SurfaceHighest,
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+            }
+        }
+        Text("Tags can overlap and don't prove a mistake caused the loss.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
     }
 }
 
