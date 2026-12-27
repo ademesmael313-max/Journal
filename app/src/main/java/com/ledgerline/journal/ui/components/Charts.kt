@@ -69,6 +69,7 @@ fun EquityCurve(
     modifier: Modifier = Modifier,
     lineColor: Color = Signal,
     showEndDot: Boolean = true,
+    hideAmounts: Boolean = false,
 ) {
     val progress = remember { Animatable(0f) }
     LaunchedEffect(points.size) {
@@ -87,9 +88,11 @@ fun EquityCurve(
 
     val fillTop = lineColor.copy(alpha = 0.30f)
     val fillBottom = Color.Transparent
-    val description = remember(points) {
+    val description = remember(points, hideAmounts) {
         if (points.size < 2) {
             "Equity curve. Not enough closed trades to draw it yet."
+        } else if (hideAmounts) {
+            "Equity curve over ${points.size - 1} closed trades. Amounts hidden."
         } else {
             "Equity curve over ${points.size - 1} closed trades. " +
                 "Starts at ${Format.grouped(points.first().equity, 0)} and ends at " +
