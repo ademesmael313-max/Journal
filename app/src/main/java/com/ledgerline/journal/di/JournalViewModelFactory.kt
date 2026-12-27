@@ -2,6 +2,9 @@ package com.ledgerline.journal.di
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.CreationExtras
 import com.ledgerline.journal.ui.screens.analytics.AnalyticsViewModel
 import com.ledgerline.journal.ui.screens.home.HomeViewModel
 import com.ledgerline.journal.ui.screens.settings.SettingsViewModel
@@ -19,8 +22,13 @@ class JournalViewModelFactory(
     private val guest: Boolean = false,
 ) : ViewModelProvider.Factory {
 
+    override fun <T : ViewModel> create(modelClass: Class<T>): T = createModel(modelClass, SavedStateHandle())
+
+    override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T =
+        createModel(modelClass, if (modelClass.isAssignableFrom(TradeEditorViewModel::class.java)) extras.createSavedStateHandle() else SavedStateHandle())
+
     @Suppress("UNCHECKED_CAST")
-    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+    private fun <T : ViewModel> createModel(modelClass: Class<T>, savedState: SavedStateHandle): T {
         val trades = if (guest) container.localTrades else requireNotNull(container.tradeRepository) { "Firebase is not configured yet" }
         val profiles = if (guest) container.localProfile else requireNotNull(container.profileRepository) { "Firebase is not configured yet" }
 
@@ -29,7 +37,7 @@ class JournalViewModelFactory(
             modelClass.isAssignableFrom(TradesViewModel::class.java) -> TradesViewModel(trades, profiles)
             modelClass.isAssignableFrom(AnalyticsViewModel::class.java) -> AnalyticsViewModel(trades, profiles)
             modelClass.isAssignableFrom(TradeEditorViewModel::class.java) ->
-                TradeEditorViewModel(trades, profiles, tradeId)
+                TradeEditorViewModel(trades, profiles, tradeId, savedState)
             modelClass.isAssignableFrom(TradeDetailViewModel::class.java) ->
                 TradeDetailViewModel(trades, profiles, tradeId)
             modelClass.isAssignableFrom(SettingsViewModel::class.java) ->
