@@ -10,7 +10,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -18,6 +17,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ledgerline.journal.data.model.Trade
@@ -114,7 +116,10 @@ private fun RecentTradesPlaceholder() {
 
 @Composable
 fun TradeRow(trade: Trade, currency: String, hide: Boolean, onClick: () -> Unit) {
-    LedgerCard(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+    LedgerCard(
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { role = Role.Button },
+        onClick = onClick,
+    ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f)) {
                 Text(trade.displaySymbol, style = MaterialTheme.typography.titleMedium)
