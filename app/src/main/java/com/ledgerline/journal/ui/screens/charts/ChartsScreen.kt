@@ -52,7 +52,7 @@ fun ChartsScreen(onBack: () -> Unit) {
             loading = true
             try {
                 val data = FirebaseFunctions.getInstance("us-central1").getHttpsCallable("marketSeries")
-                    .call(mapOf("instrument" to instrument.name, "interval" to interval.name)).await().data as? Map<*, *> ?: error("Invalid chart response")
+                    .call(mapOf("instrument" to instrument.name, "interval" to interval.name)).await().getData() as? Map<*, *> ?: error("Invalid chart response")
                 val points = (data["points"] as? List<*>)?.map { item ->
                     val row = item as? Map<*, *> ?: error("Invalid chart point")
                     val time = (row["time"] as? Number)?.toLong() ?: error("Invalid chart time")
