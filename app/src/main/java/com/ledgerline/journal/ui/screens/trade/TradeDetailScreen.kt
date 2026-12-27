@@ -1,6 +1,7 @@
 package com.ledgerline.journal.ui.screens.trade
 
 import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -22,6 +23,7 @@ fun TradeDetailScreen(
     onBack: () -> Unit,
     onEdit: (String) -> Unit,
     onDeleted: (Trade) -> Unit = {},
+    modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -32,7 +34,7 @@ fun TradeDetailScreen(
         is DetailEvent.Error -> Toast.makeText(context, it.message, Toast.LENGTH_LONG).show()
     } } }
     if (confirm) ConfirmDialog("Delete trade?", "You can undo this for a moment.", "Delete", { confirm = false; viewModel.delete() }, { confirm = false }, destructive = true)
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         LedgerTopBar("Trade details", onBack = onBack)
         if (state.loading) CircularProgressIndicator()
         if (state.notFound) Text("Trade not found.")
