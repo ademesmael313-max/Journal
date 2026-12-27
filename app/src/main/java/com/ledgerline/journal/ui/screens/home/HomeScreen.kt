@@ -52,7 +52,9 @@ fun HomeScreen(viewModel: HomeViewModel, onOpenTrade: (String) -> Unit, onNewTra
         LedgerCard {
             Eyebrow("NET PERFORMANCE")
             Spacer(Modifier.height(8.dp))
-            Text(if (state.hideAmounts) "••••••" else Format.moneySigned(stats.netPnl, state.currency), style = MaterialTheme.typography.headlineLarge, color = pnlColor(stats.netPnl))
+            key(state.loading) {
+                RollingAmount(stats.netPnl, state.currency, state.hideAmounts)
+            }
             Text("${stats.closedTrades} closed trades · ${stats.openTrades} open", color = TextSecondary)
             Spacer(Modifier.height(12.dp))
             EquityCurve(stats.equityCurve, Modifier.fillMaxWidth().height(120.dp), hideAmounts = state.hideAmounts, scrubbable = true, currency = state.currency)
