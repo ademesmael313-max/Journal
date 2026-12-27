@@ -5,12 +5,19 @@ import com.ledgerline.journal.data.model.Trade
 import com.ledgerline.journal.data.model.UserProfile
 import com.ledgerline.journal.data.repo.ProfileRepository
 import com.ledgerline.journal.data.repo.TradeRepository
+import com.ledgerline.journal.domain.CloseTradeInput
+import com.ledgerline.journal.domain.CloseTradeOperations
+import com.ledgerline.journal.domain.CloseTradeReceipt
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import com.ledgerline.journal.ui.screens.JournalViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -31,6 +38,7 @@ data class TradeDetailUiState(
 sealed interface DetailEvent {
     data class Deleted(val trade: Trade) : DetailEvent
     data class Duplicated(val newId: String) : DetailEvent
+    data class Closed(val receipt: CloseTradeReceipt) : DetailEvent
     data class Error(val message: String) : DetailEvent
 }
 
@@ -42,6 +50,34 @@ class TradeDetailViewModel(
 
     private val _events = Channel<DetailEvent>(Channel.BUFFERED)
     val events: Flow<DetailEvent> = _events.receiveAsFlow()
+
+    private val _closing = MutableStateFlow(false)
+    val closing = _closing.asStateFlow()
+    private val _closeError = MutableStateFlow<String?>(null)
+    val closeError = _closeError.asStateFlow()
+
+    fun clearCloseError() { _closeError.value = null }
+
+    fun closeTrade(input: CloseTradeInput) {
+        if (_closing.value) return
+        val trade = uiState.value.trade ?: return
+        _closing.value = true
+        _closeError.value = null
+        viewModelScope.launch {
+            try {
+                CloseTradeOperations(tradeRepository).close(trade, input).fold(
+                    onSuccess = { receipt ->
+                        _events.send(DetailEvent.Closed(receipt))
+                        // Keep the guard in place until the observed open version disappears.
+                        trades.filterNotNull().first { list -> list.none { it.id == receipt.before.id && it.isOpen } }
+                    },
+                    onFailure = { _closeError.value = it.message ?: "Could not close the trade" },
+                )
+            } finally {
+                _closing.value = false
+            }
+        }
+    }
 
     val uiState: StateFlow<TradeDetailUiState> = combine(trades, profile) { list, p ->
         val all = list.orEmpty()
