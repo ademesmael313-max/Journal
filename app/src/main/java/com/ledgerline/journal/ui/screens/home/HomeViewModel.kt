@@ -6,6 +6,8 @@ import com.ledgerline.journal.data.model.UserProfile
 import com.ledgerline.journal.data.repo.ProfileRepository
 import com.ledgerline.journal.data.repo.TradeRepository
 import com.ledgerline.journal.domain.JournalStats
+import com.ledgerline.journal.domain.MistakeLoss
+import com.ledgerline.journal.domain.lossByMistake
 import com.ledgerline.journal.domain.DailyRisk
 import com.ledgerline.journal.domain.DailyRiskLevel
 import com.ledgerline.journal.domain.calculateDailyRisk
@@ -37,11 +39,15 @@ internal fun filterDashboardTrades(trades: List<Trade>, period: DashboardPeriod,
     }
 }
 
+internal fun dashboardMistakeLosses(periodTrades: List<Trade>): List<MistakeLoss> =
+    lossByMistake(periodTrades.filter { !it.isOpen }).take(3)
+
 data class HomeUiState(
     val loading: Boolean = true,
     val period: DashboardPeriod = DashboardPeriod.ALL,
     val profile: UserProfile = UserProfile(),
     val stats: JournalStats = JournalStats(),
+    val mistakeLosses: List<MistakeLoss> = emptyList(),
     val dailyRisk: DailyRisk = DailyRisk(0.0, 0.0, 0.0, DailyRiskLevel.DISABLED),
     val recent: List<Trade> = emptyList(),
     val currency: String = "USD",
@@ -72,6 +78,7 @@ class HomeViewModel(
             period = selected,
             profile = prof,
             stats = statsFor(filtered, prof),
+            mistakeLosses = dashboardMistakeLosses(filtered),
             dailyRisk = calculateDailyRisk(safeList, prof.dailyLossLimit, now.atZone(java.time.ZoneId.systemDefault()).toLocalDate(), java.time.ZoneId.systemDefault()),
             recent = filtered.sortedByDescending { it.entryTime }.take(5),
             currency = prof.currency,
