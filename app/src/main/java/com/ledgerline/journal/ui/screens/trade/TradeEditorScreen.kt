@@ -1,6 +1,7 @@
 package com.ledgerline.journal.ui.screens.trade
 
 import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -16,7 +17,7 @@ import com.ledgerline.journal.ui.theme.*
 import com.ledgerline.journal.util.Format
 
 @Composable
-fun TradeEditorScreen(viewModel: TradeEditorViewModel, onBack: () -> Unit, onSaved: () -> Unit) {
+fun TradeEditorScreen(viewModel: TradeEditorViewModel, onBack: () -> Unit, onSaved: () -> Unit, modifier: Modifier = Modifier) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val f = state.form
     val context = LocalContext.current
@@ -24,7 +25,7 @@ fun TradeEditorScreen(viewModel: TradeEditorViewModel, onBack: () -> Unit, onSav
         EditorEvent.Saved, EditorEvent.Deleted -> onSaved()
         is EditorEvent.Error -> Toast.makeText(context, it.message, Toast.LENGTH_LONG).show()
     } } }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         LedgerTopBar(if (state.isNew) "New trade" else "Edit trade", onBack = onBack)
         if (state.loading) { CircularProgressIndicator(); return@Column }
         Eyebrow("01 / THE POSITION", color = Signal)

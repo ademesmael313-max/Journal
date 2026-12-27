@@ -2,6 +2,8 @@ package com.ledgerline.journal.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.tween
@@ -33,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -111,6 +114,7 @@ fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> 
     // Kept here so a deleted trade can still be put back after the detail screen closes.
     val tradeStore = if (guest) container.localTrades else container.tradeRepository
 
+    SharedTransitionLayout {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = ScaffoldDefaults.contentWindowInsets,
@@ -127,35 +131,49 @@ fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> 
             }
         },
         floatingActionButton = {
-            if (currentRoute == Routes.HOME || currentRoute == Routes.JOURNAL) {
-                NewTradeFab(onClick = { navController.navigate(Routes.NEW_TRADE) })
+            AnimatedVisibility(
+                visible = currentRoute == Routes.HOME || currentRoute == Routes.JOURNAL,
+                enter = EnterTransition.None,
+                exit = ExitTransition.None,
+            ) {
+                NewTradeFab(
+                    onClick = {
+                        if (navController.currentDestination?.route in listOf(Routes.HOME, Routes.JOURNAL)) {
+                            navController.navigate(Routes.newTrade(fromFab = true)) { launchSingleTop = true }
+                        }
+                    },
+                    modifier = Modifier.sharedBounds(
+                        sharedContentState = rememberSharedContentState(key = "new-trade-fab"),
+                        animatedVisibilityScope = this,
+                        resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
+                    ).clip(RoundedCornerShape(18.dp)),
+                )
             }
         },
         floatingActionButtonPosition = FabPosition.End,
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
-        SharedTransitionLayout {
         NavHost(
             navController = navController,
             startDestination = Routes.HOME,
             modifier = Modifier.fillMaxSize(),
             enterTransition = {
-                if (targetState.destination.route == Routes.TRADE_DETAIL || initialState.destination.route == Routes.TRADE_DETAIL) fadeIn(tween(220))
+                if (targetState.isFabEditor() || initialState.isFabEditor() || targetState.destination.route == Routes.TRADE_DETAIL || initialState.destination.route == Routes.TRADE_DETAIL) fadeIn(tween(220))
                 else if (targetState.destination.route in Routes.topLevel) fadeIn(tween(180))
                 else slideInHorizontally(tween(300)) { it }
             },
             exitTransition = {
-                if (targetState.destination.route == Routes.TRADE_DETAIL || initialState.destination.route == Routes.TRADE_DETAIL) fadeOut(tween(220))
+                if (targetState.isFabEditor() || initialState.isFabEditor() || targetState.destination.route == Routes.TRADE_DETAIL || initialState.destination.route == Routes.TRADE_DETAIL) fadeOut(tween(220))
                 else if (targetState.destination.route in Routes.topLevel) fadeOut(tween(180))
                 else scaleOut(targetScale = 0.96f, animationSpec = tween(300)) + fadeOut(tween(300), targetAlpha = 0.72f)
             },
             popEnterTransition = {
-                if (initialState.destination.route == Routes.TRADE_DETAIL || targetState.destination.route == Routes.TRADE_DETAIL) fadeIn(tween(220))
+                if (initialState.isFabEditor() || targetState.isFabEditor() || initialState.destination.route == Routes.TRADE_DETAIL || targetState.destination.route == Routes.TRADE_DETAIL) fadeIn(tween(220))
                 else if (initialState.destination.route in Routes.topLevel) fadeIn(tween(180))
                 else scaleIn(initialScale = 0.96f, animationSpec = tween(280)) + fadeIn(tween(280), initialAlpha = 0.72f)
             },
             popExitTransition = {
-                if (initialState.destination.route == Routes.TRADE_DETAIL || targetState.destination.route == Routes.TRADE_DETAIL) fadeOut(tween(220))
+                if (initialState.isFabEditor() || targetState.isFabEditor() || initialState.destination.route == Routes.TRADE_DETAIL || targetState.destination.route == Routes.TRADE_DETAIL) fadeOut(tween(220))
                 else if (initialState.destination.route in Routes.topLevel) fadeOut(tween(180))
                 else slideOutHorizontally(tween(280)) { it }
             },
@@ -172,7 +190,7 @@ fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> 
                             resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
                         ).clip(RoundedCornerShape(24.dp))
                     },
-                    onNewTrade = { navController.navigate(Routes.NEW_TRADE) },
+                    onNewTrade = { navController.navigate(Routes.newTrade()) },
                     onOpenJournal = { navController.navigateBottom(Routes.JOURNAL) },
                     onOpenAnalytics = { navController.navigateBottom(Routes.ANALYTICS) },
                     onOpenSessions = { navController.navigate(Routes.SESSIONS) },
@@ -208,7 +226,7 @@ fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> 
                             resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
                         ).clip(RoundedCornerShape(24.dp))
                     },
-                    onNewTrade = { navController.navigate(Routes.NEW_TRADE) },
+                    onNewTrade = { navController.navigate(Routes.newTrade()) },
                 )
             }
 
@@ -222,12 +240,23 @@ fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> 
                 SettingsScreen(viewModel = vm, guest = guest, onSignedOut = { if (guest) onGuestExit() else navController.popBackStack(Routes.HOME, false) })
             }
 
-            composable(Routes.NEW_TRADE) {
+            composable(
+                Routes.NEW_TRADE,
+                arguments = listOf(navArgument(Routes.ARG_FROM_FAB) { type = NavType.BoolType; defaultValue = false }),
+            ) { entry ->
                 val vm: TradeEditorViewModel = viewModel(
                     factory = remember(container) { JournalViewModelFactory(container, tradeId = null, guest = guest) },
                 )
+                val editorModifier = if (entry.arguments?.getBoolean(Routes.ARG_FROM_FAB) == true) {
+                    Modifier.sharedBounds(
+                        sharedContentState = rememberSharedContentState(key = "new-trade-fab"),
+                        animatedVisibilityScope = this,
+                        resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
+                    )
+                } else Modifier
                 TradeEditorScreen(
                     viewModel = vm,
+                    modifier = editorModifier,
                     onBack = { navController.popBackStack() },
                     onSaved = { navController.popBackStack() },
                 )
@@ -282,8 +311,11 @@ fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> 
                 )
             }
         }
-        }
         LedgerToastHost(toast)
         }
     }
+    }
 }
+
+private fun NavBackStackEntry.isFabEditor(): Boolean =
+    destination.route == Routes.NEW_TRADE && arguments?.getBoolean(Routes.ARG_FROM_FAB) == true
