@@ -6,6 +6,7 @@ import android.net.Uri
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.ledgerline.journal.data.repo.AuthRepository
+import com.ledgerline.journal.reminder.ReviewReminder
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -91,6 +92,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, guest: Boolean = false, onSigne
         Text("Risk per trade is also your calculator warning threshold. These are personal alerts, not broker limits.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
         OptionPicker("Currency", UserProfile.CURRENCIES, state.draft.currency, { it }, { v -> v?.let { viewModel.updateProfile { p -> p.copy(currency = it) } } }, allowClear = false)
         SwitchRow("Hide amounts", state.draft.hideAmounts, { v -> viewModel.updateProfile { it.copy(hideAmounts = v) } })
+        ReviewReminderSettings(guest)
         PrimaryButton("Save preferences", viewModel::saveProfile, enabled = state.dirty && balance.toDoubleOrNull()?.let { it > 0 } == true && risk.toDoubleOrNull()?.let { it > 0 && it <= 100 } == true && dailyLimit.toDoubleOrNull()?.let { it.isFinite() && it >= 0 } == true, loading = state.saving)
         Text("Prop-firm tracker", style = MaterialTheme.typography.titleLarge)
         Text("A manual, fixed-balance estimate using Starting balance above. Update the current balance yourself. It does not connect to your firm or include floating P&L, daily or trailing drawdown rules.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
@@ -167,7 +169,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, guest: Boolean = false, onSigne
         SecondaryButton("Save Notion settings", { viewModel.updateNotionConfig(notionToken, notionDbId) }, enabled = state.busyLabel == null)
         SecondaryButton("Sync trades to Notion", { viewModel.syncToNotion() }, enabled = state.busyLabel == null)
         SecondaryButton("Add demo trades", viewModel::addDemoTrades, enabled = state.busyLabel == null)
-        SecondaryButton(if (guest) "Leave guest mode" else "Sign out", { viewModel.signOut(); onSignedOut() })
+        SecondaryButton(if (guest) "Leave guest mode" else "Sign out", { ReviewReminder.disable(context); viewModel.signOut(); onSignedOut() })
         DangerButton("Delete all trades", { confirmDelete = true }, enabled = state.busyLabel == null && state.tradeCount > 0)
         state.busyLabel?.let { Text(it, color = TextSecondary) }
         Spacer(Modifier.height(32.dp))

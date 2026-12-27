@@ -44,6 +44,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.ledgerline.journal.domain.CloseTradeOperations
+import com.ledgerline.journal.reminder.ReviewReminder
+import androidx.compose.ui.platform.LocalContext
 import com.ledgerline.journal.di.AppContainer
 import com.ledgerline.journal.di.JournalViewModelFactory
 import com.ledgerline.journal.ui.components.LedgerBottomBar
@@ -77,9 +79,9 @@ import kotlinx.coroutines.launch
  * Decides what the user sees: Firebase setup → Google sign-in → the journal.
  */
 @Composable
-fun AppRoot(container: AppContainer) {
+fun AppRoot(container: AppContainer, openReviewRequest: Int = 0, onReviewRequestHandled: () -> Unit = {}) {
     if (!container.isReady) {
-        MainApp(container = container, guest = true)
+        MainApp(container = container, guest = true, openReviewRequest = openReviewRequest, onReviewRequestHandled = onReviewRequestHandled)
         return
     }
 
@@ -92,28 +94,35 @@ fun AppRoot(container: AppContainer) {
     val current = user
 
     if (current == null) {
+        val context = LocalContext.current
+        LaunchedEffect(Unit) { ReviewReminder.disableIfSignedInOwner(context) }
         SignInScreen(webClientId = webClientId, authRepository = authRepository)
         return
     }
 
     // Keep the Google display name / email / photo in sync with the stored profile.
+    val context = LocalContext.current
     LaunchedEffect(current.uid) {
+        if (ReviewReminder.enabled(context) && ReviewReminder.owner(context) != "uid:${current.uid}") ReviewReminder.disable(context)
         profileRepository.syncFromUser(current)
     }
 
-    MainApp(container = container)
+    MainApp(container = container, openReviewRequest = openReviewRequest, onReviewRequestHandled = onReviewRequestHandled)
 }
 
 /** Single-activity shell: bottom navigation, floating "New trade" button and the nav graph. */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> Unit = {}) {
+fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> Unit = {}, openReviewRequest: Int = 0, onReviewRequestHandled: () -> Unit = {}) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val showBars = currentRoute in Routes.topLevel
     val toast = remember { ToastController() }
     val scope = rememberCoroutineScope()
+    LaunchedEffect(openReviewRequest) {
+        if (openReviewRequest > 0 && navController.currentDestination?.route != Routes.JOURNAL) navController.navigateBottom(Routes.JOURNAL)
+    }
     // Kept here so a deleted trade can still be put back after the detail screen closes.
     val tradeStore = if (guest) container.localTrades else container.tradeRepository
 
@@ -222,6 +231,8 @@ fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> 
                     viewModel = vm,
                     onOpenTrade = { id -> navController.navigate(Routes.detail(id, Routes.JOURNAL)) },
                     onOpenCalendarTrade = { id -> navController.navigate(Routes.detail(id)) },
+                    openCalendarRequest = openReviewRequest,
+                    onCalendarRequestHandled = onReviewRequestHandled,
                     tradeCardModifier = { id ->
                         Modifier.sharedBounds(
                             sharedContentState = rememberSharedContentState(key = "trade-${Routes.JOURNAL}-$id"),
