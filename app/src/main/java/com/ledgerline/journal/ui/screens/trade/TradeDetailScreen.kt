@@ -7,6 +7,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -23,16 +24,25 @@ fun TradeDetailScreen(
     onBack: () -> Unit,
     onEdit: (String) -> Unit,
     onDeleted: (Trade) -> Unit = {},
+    onClosed: (CloseTradeReceipt) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var confirm by remember { mutableStateOf(false) }
+    var showCloseSheet by rememberSaveable { mutableStateOf(false) }
+    val closing by viewModel.closing.collectAsStateWithLifecycle()
+    val closeError by viewModel.closeError.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) { viewModel.events.collect { when (it) {
         is DetailEvent.Deleted -> { onDeleted(it.trade); onBack() }
         is DetailEvent.Duplicated -> { Toast.makeText(context, "Trade duplicated", Toast.LENGTH_SHORT).show(); onBack() }
+        is DetailEvent.Closed -> { showCloseSheet = false; onClosed(it.receipt) }
         is DetailEvent.Error -> Toast.makeText(context, it.message, Toast.LENGTH_LONG).show()
     } } }
+    if (showCloseSheet) state.trade?.let { trade ->
+        CloseTradeSheet(trade, state.currency, state.hideAmounts, closing, closeError,
+            onDismiss = { showCloseSheet = false; viewModel.clearCloseError() }, onSave = viewModel::closeTrade)
+    }
     if (confirm) ConfirmDialog("Delete trade?", "You can undo this for a moment.", "Delete", { confirm = false; viewModel.delete() }, { confirm = false }, destructive = true)
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         LedgerTopBar("Trade details", onBack = onBack)
@@ -77,6 +87,10 @@ fun TradeDetailScreen(
                 Text("Screenshot", style = MaterialTheme.typography.titleLarge)
                 ScreenshotPreview(uri)
                 Text("Available only on the device where it was attached.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+            }
+            if (t.isOpen) {
+                PrimaryButton("Close trade", { viewModel.clearCloseError(); showCloseSheet = true }, enabled = t.brokerNetPnl == null && !closing)
+                if (t.brokerNetPnl != null) Text("Broker-reported execution details cannot be changed.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
             }
             PrimaryButton("Edit trade", { onEdit(t.id) })
             SecondaryButton("Duplicate as open", viewModel::duplicate)

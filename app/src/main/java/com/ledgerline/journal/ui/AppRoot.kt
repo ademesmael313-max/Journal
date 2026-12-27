@@ -43,6 +43,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.ledgerline.journal.domain.CloseTradeOperations
 import com.ledgerline.journal.di.AppContainer
 import com.ledgerline.journal.di.JournalViewModelFactory
 import com.ledgerline.journal.ui.components.LedgerBottomBar
@@ -309,6 +310,18 @@ fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> 
                     modifier = detailModifier,
                     onBack = { navController.popBackStack() },
                     onEdit = { id -> navController.navigate(Routes.edit(id)) },
+                    onClosed = { receipt ->
+                        toast.show("Trade closed", "Undo") {
+                            scope.launch {
+                                val repository = tradeStore
+                                if (repository == null) toast.show("Could not undo: journal unavailable")
+                                else CloseTradeOperations(repository).undo(receipt).fold(
+                                    onSuccess = { toast.show("Trade reopened") },
+                                    onFailure = { toast.show(it.message ?: "Could not undo trade closure") },
+                                )
+                            }
+                        }
+                    },
                     onDeleted = { trade ->
                         deleted = true
                         toast.show("Trade deleted", "Undo") {
