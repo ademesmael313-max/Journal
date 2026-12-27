@@ -1,0 +1,16 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Versioned object names are immutable, so replacing an image cannot overwrite
+    // another device's copy. This file is not deployed by the project yet.
+    match /users/{userId}/screenshots/{tradeId}/{imageId} {
+      allow read, delete: if request.auth != null && request.auth.uid == userId;
+      allow create: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.size > 0
+        && request.resource.size <= 10 * 1024 * 1024
+        && request.resource.contentType == 'image/jpeg';
+      allow update: if false;
+    }
+  }
+}
