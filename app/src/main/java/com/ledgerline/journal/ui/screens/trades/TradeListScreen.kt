@@ -11,6 +11,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ledgerline.journal.ui.components.*
@@ -61,15 +65,25 @@ fun TradeListScreen(viewModel: TradesViewModel, onOpenTrade: (String) -> Unit, o
                 if (selectedView == JournalView.CARDS) {
                     TradeRow(trade, state.currency, state.hideAmounts) { onOpenTrade(trade.id) }
                 } else {
-                    LedgerCard(modifier = Modifier.fillMaxWidth()) {
+                    LedgerCard(
+                        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { role = Role.Button },
+                        onClick = { onOpenTrade(trade.id) },
+                    ) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(Modifier.weight(1f)) {
                                 Text(trade.displaySymbol, style = MaterialTheme.typography.titleMedium)
                                 Text("${trade.side.label} · ${TimeUtils.formatDateTime(trade.entryTime)}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                                 Text("Entry ${Format.price(trade.entryPrice)} · Exit ${trade.exitPrice?.let { Format.price(it) } ?: "—"}", color = TextMuted, style = MaterialTheme.typography.bodySmall)
                             }
-                            TextButton(onClick = { onOpenTrade(trade.id) }) {
-                                Text(if (trade.isOpen) "Open" else if (state.hideAmounts) "••••" else Format.moneySigned(trade.pnl, state.currency))
+                            Box(
+                                modifier = Modifier.widthIn(min = 64.dp).heightIn(min = 40.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    if (trade.isOpen) "Open" else if (state.hideAmounts) "••••" else Format.moneySigned(trade.pnl, state.currency),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
                             }
                         }
                     }
