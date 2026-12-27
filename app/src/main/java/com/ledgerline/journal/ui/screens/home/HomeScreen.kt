@@ -30,7 +30,7 @@ import com.ledgerline.journal.util.Format
 import com.ledgerline.journal.util.TimeUtils
 
 @Composable
-fun HomeScreen(viewModel: HomeViewModel, onOpenTrade: (String) -> Unit, onNewTrade: () -> Unit, onOpenJournal: () -> Unit, onOpenAnalytics: () -> Unit, onOpenSessions: () -> Unit, onOpenRisk: () -> Unit, onOpenCharts: () -> Unit) {
+fun HomeScreen(viewModel: HomeViewModel, onOpenTrade: (String) -> Unit, onNewTrade: () -> Unit, onOpenJournal: () -> Unit, onOpenAnalytics: () -> Unit, onOpenSessions: () -> Unit, onOpenRisk: () -> Unit, onOpenCharts: () -> Unit, tradeCardModifier: @Composable (String) -> Modifier = { Modifier }) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val stats = state.stats
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -89,7 +89,7 @@ fun HomeScreen(viewModel: HomeViewModel, onOpenTrade: (String) -> Unit, onNewTra
                 LedgerCard { Text("Your first entry starts here.", style = MaterialTheme.typography.titleMedium); Text("Capture the trade and the thinking behind it.", color = TextSecondary); TextButton(onClick = onNewTrade) { Text("Add a trade →") } }
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    state.recent.forEach { trade -> TradeRow(trade, state.currency, state.hideAmounts) { onOpenTrade(trade.id) } }
+                    state.recent.forEach { trade -> TradeRow(trade, state.currency, state.hideAmounts, modifier = tradeCardModifier(trade.id)) { onOpenTrade(trade.id) } }
                 }
             }
         }
@@ -115,9 +115,9 @@ private fun RecentTradesPlaceholder() {
 }
 
 @Composable
-fun TradeRow(trade: Trade, currency: String, hide: Boolean, onClick: () -> Unit) {
+fun TradeRow(trade: Trade, currency: String, hide: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     LedgerCard(
-        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { role = Role.Button },
+        modifier = modifier.fillMaxWidth().semantics(mergeDescendants = true) { role = Role.Button },
         onClick = onClick,
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

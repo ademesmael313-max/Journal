@@ -29,7 +29,7 @@ import com.ledgerline.journal.util.TimeUtils
 private enum class JournalView { LIST, CARDS, CALENDAR }
 
 @Composable
-fun TradeListScreen(viewModel: TradesViewModel, onOpenTrade: (String) -> Unit, onNewTrade: () -> Unit) {
+fun TradeListScreen(viewModel: TradesViewModel, onOpenTrade: (String) -> Unit, onNewTrade: () -> Unit, onOpenCalendarTrade: (String) -> Unit = onOpenTrade, tradeCardModifier: @Composable (String) -> Modifier = { Modifier }) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val reviewSaving by viewModel.reviewSaving.collectAsStateWithLifecycle()
     val reviewMessage by viewModel.reviewMessage.collectAsStateWithLifecycle()
@@ -56,17 +56,17 @@ fun TradeListScreen(viewModel: TradesViewModel, onOpenTrade: (String) -> Unit, o
             }
         }
         if (state.loading) item { CircularProgressIndicator() }
-        if (!state.loading && selectedView == JournalView.CALENDAR) item { JournalCalendar(state.groups.flatMap { it.trades }, state.currency, state.hideAmounts, onOpenTrade, state.dailyWentWell, state.dailyImprove, state.profileReady, reviewSaving, viewModel::saveReview) }
+        if (!state.loading && selectedView == JournalView.CALENDAR) item { JournalCalendar(state.groups.flatMap { it.trades }, state.currency, state.hideAmounts, onOpenCalendarTrade, state.dailyWentWell, state.dailyImprove, state.profileReady, reviewSaving, viewModel::saveReview) }
         if (selectedView != JournalView.CALENDAR && !state.loading && state.shown == 0) item { LedgerCard { Text("Nothing here yet.", style = MaterialTheme.typography.titleMedium); Text("Add a trade or adjust your filters.", color = TextSecondary); TextButton(onClick = onNewTrade) { Text("New trade →") } } }
         if (selectedView != JournalView.CALENDAR) state.groups.forEach { group ->
             item(key = "group:${group.header}") { Eyebrow(group.header) }
             items(group.trades, key = { "trade:${it.id}" }) { trade ->
                 Box(Modifier.animateItem()) {
                 if (selectedView == JournalView.CARDS) {
-                    TradeRow(trade, state.currency, state.hideAmounts) { onOpenTrade(trade.id) }
+                    TradeRow(trade, state.currency, state.hideAmounts, modifier = tradeCardModifier(trade.id)) { onOpenTrade(trade.id) }
                 } else {
                     LedgerCard(
-                        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { role = Role.Button },
+                        modifier = tradeCardModifier(trade.id).fillMaxWidth().semantics(mergeDescendants = true) { role = Role.Button },
                         onClick = { onOpenTrade(trade.id) },
                     ) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

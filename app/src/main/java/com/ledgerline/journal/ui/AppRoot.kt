@@ -1,6 +1,9 @@
 package com.ledgerline.journal.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -13,6 +16,9 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.FabPosition
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -93,6 +99,7 @@ fun AppRoot(container: AppContainer) {
 }
 
 /** Single-activity shell: bottom navigation, floating "New trade" button and the nav graph. */
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> Unit = {}) {
     val navController = rememberNavController()
@@ -127,24 +134,29 @@ fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> 
         floatingActionButtonPosition = FabPosition.End,
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
+        SharedTransitionLayout {
         NavHost(
             navController = navController,
             startDestination = Routes.HOME,
             modifier = Modifier.fillMaxSize(),
             enterTransition = {
-                if (targetState.destination.route in Routes.topLevel) fadeIn(tween(180))
+                if (targetState.destination.route == Routes.TRADE_DETAIL || initialState.destination.route == Routes.TRADE_DETAIL) fadeIn(tween(220))
+                else if (targetState.destination.route in Routes.topLevel) fadeIn(tween(180))
                 else slideInHorizontally(tween(300)) { it }
             },
             exitTransition = {
-                if (targetState.destination.route in Routes.topLevel) fadeOut(tween(180))
+                if (targetState.destination.route == Routes.TRADE_DETAIL || initialState.destination.route == Routes.TRADE_DETAIL) fadeOut(tween(220))
+                else if (targetState.destination.route in Routes.topLevel) fadeOut(tween(180))
                 else scaleOut(targetScale = 0.96f, animationSpec = tween(300)) + fadeOut(tween(300), targetAlpha = 0.72f)
             },
             popEnterTransition = {
-                if (initialState.destination.route in Routes.topLevel) fadeIn(tween(180))
+                if (initialState.destination.route == Routes.TRADE_DETAIL || targetState.destination.route == Routes.TRADE_DETAIL) fadeIn(tween(220))
+                else if (initialState.destination.route in Routes.topLevel) fadeIn(tween(180))
                 else scaleIn(initialScale = 0.96f, animationSpec = tween(280)) + fadeIn(tween(280), initialAlpha = 0.72f)
             },
             popExitTransition = {
-                if (initialState.destination.route in Routes.topLevel) fadeOut(tween(180))
+                if (initialState.destination.route == Routes.TRADE_DETAIL || targetState.destination.route == Routes.TRADE_DETAIL) fadeOut(tween(220))
+                else if (initialState.destination.route in Routes.topLevel) fadeOut(tween(180))
                 else slideOutHorizontally(tween(280)) { it }
             },
         ) {
@@ -152,7 +164,14 @@ fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> 
                 val vm: HomeViewModel = viewModel(factory = remember(container) { JournalViewModelFactory(container, guest = guest) })
                 HomeScreen(
                     viewModel = vm,
-                    onOpenTrade = { id -> navController.navigate(Routes.detail(id)) },
+                    onOpenTrade = { id -> navController.navigate(Routes.detail(id, Routes.HOME)) },
+                    tradeCardModifier = { id ->
+                        Modifier.sharedBounds(
+                            sharedContentState = rememberSharedContentState(key = "trade-${Routes.HOME}-$id"),
+                            animatedVisibilityScope = this,
+                            resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
+                        ).clip(RoundedCornerShape(24.dp))
+                    },
                     onNewTrade = { navController.navigate(Routes.NEW_TRADE) },
                     onOpenJournal = { navController.navigateBottom(Routes.JOURNAL) },
                     onOpenAnalytics = { navController.navigateBottom(Routes.ANALYTICS) },
@@ -180,7 +199,15 @@ fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> 
                 val vm: TradesViewModel = viewModel(factory = remember(container) { JournalViewModelFactory(container, guest = guest) })
                 TradeListScreen(
                     viewModel = vm,
-                    onOpenTrade = { id -> navController.navigate(Routes.detail(id)) },
+                    onOpenTrade = { id -> navController.navigate(Routes.detail(id, Routes.JOURNAL)) },
+                    onOpenCalendarTrade = { id -> navController.navigate(Routes.detail(id)) },
+                    tradeCardModifier = { id ->
+                        Modifier.sharedBounds(
+                            sharedContentState = rememberSharedContentState(key = "trade-${Routes.JOURNAL}-$id"),
+                            animatedVisibilityScope = this,
+                            resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
+                        ).clip(RoundedCornerShape(24.dp))
+                    },
                     onNewTrade = { navController.navigate(Routes.NEW_TRADE) },
                 )
             }
@@ -223,23 +250,38 @@ fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> 
 
             composable(
                 route = Routes.TRADE_DETAIL,
-                arguments = listOf(navArgument(Routes.ARG_TRADE_ID) { type = NavType.StringType }),
+                arguments = listOf(
+                    navArgument(Routes.ARG_TRADE_ID) { type = NavType.StringType },
+                    navArgument(Routes.ARG_ORIGIN) { type = NavType.StringType; defaultValue = Routes.ORIGIN_NONE },
+                ),
             ) { entry ->
                 val tradeId = entry.arguments?.getString(Routes.ARG_TRADE_ID)
                 val vm: TradeDetailViewModel = viewModel(
                     factory = remember(container, tradeId) { JournalViewModelFactory(container, tradeId, guest) },
                 )
+                val origin = entry.arguments?.getString(Routes.ARG_ORIGIN)
+                var deleted by remember(entry) { mutableStateOf(false) }
+                val detailModifier = if (!deleted && tradeId != null && origin in listOf(Routes.HOME, Routes.JOURNAL)) {
+                    Modifier.sharedBounds(
+                        sharedContentState = rememberSharedContentState(key = "trade-$origin-$tradeId"),
+                        animatedVisibilityScope = this,
+                        resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
+                    ).clip(RoundedCornerShape(24.dp))
+                } else Modifier
                 TradeDetailScreen(
                     viewModel = vm,
+                    modifier = detailModifier,
                     onBack = { navController.popBackStack() },
                     onEdit = { id -> navController.navigate(Routes.edit(id)) },
                     onDeleted = { trade ->
+                        deleted = true
                         toast.show("Trade deleted", "Undo") {
                             scope.launch { tradeStore?.save(trade) }
                         }
                     },
                 )
             }
+        }
         }
         LedgerToastHost(toast)
         }

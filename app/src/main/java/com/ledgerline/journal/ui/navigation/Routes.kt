@@ -14,14 +14,16 @@ object Routes {
     const val RISK = "risk"
     const val CHARTS = "charts"
     const val NEW_TRADE = "new"
-    const val TRADE_DETAIL = "trade/{tradeId}"
+    const val TRADE_DETAIL = "trade/{tradeId}?origin={origin}"
     const val TRADE_EDIT = "trade/{tradeId}/edit"
     const val ARG_TRADE_ID = "tradeId"
+    const val ARG_ORIGIN = "origin"
+    const val ORIGIN_NONE = "none"
 
     /** Destinations that show the bottom navigation. */
     val topLevel: List<String> = listOf(HOME, JOURNAL, ANALYTICS, SETTINGS)
 
-    fun detail(tradeId: String) = "trade/$tradeId"
+    fun detail(tradeId: String, origin: String = ORIGIN_NONE) = "trade/$tradeId?origin=$origin"
     fun edit(tradeId: String) = "trade/$tradeId/edit"
 }
 
