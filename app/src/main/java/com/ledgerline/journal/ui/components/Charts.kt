@@ -1,5 +1,18 @@
 package com.ledgerline.journal.ui.components
 
+import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.stateDescription
+import com.ledgerline.journal.util.TimeUtils
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -70,6 +83,8 @@ fun EquityCurve(
     lineColor: Color = Signal,
     showEndDot: Boolean = true,
     hideAmounts: Boolean = false,
+    scrubbable: Boolean = false,
+    currency: String = "USD",
 ) {
     val progress = remember { Animatable(0f) }
     LaunchedEffect(points.size) {
@@ -100,7 +115,66 @@ fun EquityCurve(
         }
     }
 
-    Canvas(modifier = modifier.semantics { contentDescription = description }) {
+    val view = LocalView.current
+    var selectedIndex by remember { mutableStateOf<Int?>(null) }
+    var dragging by remember { mutableStateOf(false) }
+    val selection = selectedIndex?.takeIf { points.size >= 2 }?.coerceIn(0, (points.size - 1).coerceAtLeast(0))
+    LaunchedEffect(points) {
+        selectedIndex = if (points.size < 2) null else selectedIndex?.coerceIn(0, points.lastIndex)
+    }
+    fun select(index: Int) {
+        if (index != selectedIndex) {
+            selectedIndex = index
+            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        }
+    }
+    val readout = selection?.let { index ->
+        val point = points[index]
+        val label = if (index == 0) "Start" else "Trade $index"
+        "$label · ${TimeUtils.formatDate(point.time)} · ${if (hideAmounts) "••••" else Format.money(point.equity, currency)}"
+    }
+    val interactive = scrubbable && points.size >= 2
+    Column {
+    if (scrubbable) {
+        Box(Modifier.fillMaxWidth().heightIn(min = 28.dp), contentAlignment = Alignment.CenterStart) {
+            if (readout != null) Text(readout, modifier = Modifier.clearAndSetSemantics { }, style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+        }
+    }
+    val gestures = if (interactive) {
+        Modifier.pointerInput(points) {
+            detectTapGestures(onPress = { offset ->
+                nearestEquityPointIndex(offset.x, size.width.toFloat(), points.size)?.let(::select)
+                try { tryAwaitRelease() } finally { if (!dragging) selectedIndex = null }
+            })
+        }.pointerInput(points) {
+            detectHorizontalDragGestures(
+                onDragStart = { offset ->
+                    dragging = true
+                    nearestEquityPointIndex(offset.x, size.width.toFloat(), points.size)?.let(::select)
+                },
+                onHorizontalDrag = { change, _ ->
+                    nearestEquityPointIndex(change.position.x, size.width.toFloat(), points.size)?.let(::select)
+                    change.consume()
+                },
+                onDragEnd = { dragging = false; selectedIndex = null },
+                onDragCancel = { dragging = false; selectedIndex = null },
+            )
+        }
+    } else Modifier
+    Canvas(modifier = modifier.then(gestures).semantics {
+        contentDescription = description
+        if (interactive) {
+            if (readout != null) stateDescription = readout
+            customActions = listOf(
+                CustomAccessibilityAction("Previous equity point") {
+                    select(((selection ?: 1) - 1).coerceAtLeast(0)); true
+                },
+                CustomAccessibilityAction("Next equity point") {
+                    select(((selection ?: -1) + 1).coerceAtMost(points.lastIndex)); true
+                },
+            )
+        }
+    }) {
         if (points.size < 2) {
             drawLine(
                 color = TextMuted.copy(alpha = 0.4f),
@@ -163,6 +237,13 @@ fun EquityCurve(
             drawCircle(color = lineColor, radius = 4.dp.toPx(), center = end)
             drawCircle(color = White, radius = 1.6.dp.toPx(), center = end)
         }
+        if (interactive && selection != null) {
+            val point = offsets[selection]
+            drawLine(color = lineColor.copy(alpha = 0.65f), start = Offset(point.x, 0f), end = Offset(point.x, size.height), strokeWidth = 1.dp.toPx())
+            drawCircle(color = lineColor, radius = 5.dp.toPx(), center = point)
+            drawCircle(color = White, radius = 2.dp.toPx(), center = point)
+        }
+    }
     }
 }
 
