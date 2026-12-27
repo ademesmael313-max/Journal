@@ -29,13 +29,19 @@ import com.ledgerline.journal.util.TimeUtils
 private enum class JournalView { LIST, CARDS, CALENDAR }
 
 @Composable
-fun TradeListScreen(viewModel: TradesViewModel, onOpenTrade: (String) -> Unit, onNewTrade: () -> Unit, onOpenCalendarTrade: (String) -> Unit = onOpenTrade, tradeCardModifier: @Composable (String) -> Modifier = { Modifier }) {
+fun TradeListScreen(viewModel: TradesViewModel, onOpenTrade: (String) -> Unit, onNewTrade: () -> Unit, onOpenCalendarTrade: (String) -> Unit = onOpenTrade, tradeCardModifier: @Composable (String) -> Modifier = { Modifier }, openCalendarRequest: Int = 0, onCalendarRequestHandled: () -> Unit = {}) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val reviewSaving by viewModel.reviewSaving.collectAsStateWithLifecycle()
     val reviewMessage by viewModel.reviewMessage.collectAsStateWithLifecycle()
     val context = LocalContext.current
     reviewMessage?.let { message -> LaunchedEffect(message) { Toast.makeText(context, message, Toast.LENGTH_LONG).show(); viewModel.dismissReviewMessage() } }
     var selectedView by rememberSaveable { mutableStateOf(JournalView.LIST) }
+    LaunchedEffect(openCalendarRequest) {
+        if (openCalendarRequest > 0) {
+            selectedView = JournalView.CALENDAR
+            onCalendarRequestHandled()
+        }
+    }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 100.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Eyebrow("YOUR RECORD", color = Signal); Text("The journal", style = MaterialTheme.typography.headlineMedium); Text("${state.shown} of ${state.total} trades", color = TextSecondary) }
         item { LedgerTextField(state.filters.query, viewModel::setQuery, "Search trades", placeholder = "Symbol, strategy, notes…") }
