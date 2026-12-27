@@ -50,7 +50,7 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel, onOpenJournal: () -> Unit) {
                 Text("AI can be wrong. Check the data and do not treat this as financial advice.", color = TextMuted, style = MaterialTheme.typography.bodySmall)
             }
         }
-        ChartFrame("Equity curve", subtitle = "Based on closed trades") { EquityCurve(stats.equityCurve, Modifier.fillMaxWidth().height(150.dp)) }
+        ChartFrame("Equity curve", subtitle = "Based on closed trades") { EquityCurve(stats.equityCurve, Modifier.fillMaxWidth().height(150.dp), hideAmounts = state.profile.hideAmounts) }
         LedgerCard {
             InfoRow("Closed trades", "${stats.closedTrades}")
             InfoRow("Win rate", Format.percent(stats.winRate * 100.0))

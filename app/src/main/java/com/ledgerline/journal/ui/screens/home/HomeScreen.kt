@@ -55,7 +55,7 @@ fun HomeScreen(viewModel: HomeViewModel, onOpenTrade: (String) -> Unit, onNewTra
             Text(if (state.hideAmounts) "••••••" else Format.moneySigned(stats.netPnl, state.currency), style = MaterialTheme.typography.headlineLarge, color = pnlColor(stats.netPnl))
             Text("${stats.closedTrades} closed trades · ${stats.openTrades} open", color = TextSecondary)
             Spacer(Modifier.height(12.dp))
-            EquityCurve(stats.equityCurve, Modifier.fillMaxWidth().height(120.dp))
+            EquityCurve(stats.equityCurve, Modifier.fillMaxWidth().height(120.dp), hideAmounts = state.hideAmounts)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             LedgerCard(modifier = Modifier.weight(1f)) { Eyebrow("WIN RATE"); Text(Format.percent(stats.winRate * 100.0), style = MaterialTheme.typography.headlineSmall); Text("${stats.wins} wins", color = TextMuted) }
