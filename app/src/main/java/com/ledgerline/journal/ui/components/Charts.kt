@@ -72,6 +72,14 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 
+
+private data class EquityMorphFrame(
+    val pair: MorphPair?,
+    val fixed: List<CurveSegment>,
+    val startAlpha: Float,
+    val endAlpha: Float,
+)
+
 /**
  * Equity curve with a gradient fill, a wipe-in reveal and a pulsing end marker.
  * Points are (time, equity) pairs; the chart only needs the equity values.
@@ -87,11 +95,44 @@ fun EquityCurve(
     currency: String = "USD",
 ) {
     val progress = remember { Animatable(0f) }
-    LaunchedEffect(points.size) {
-        progress.snapTo(0f)
-        progress.animateTo(1f, animationSpec = tween(900, easing = FastOutSlowInEasing))
+    val morph = remember { Animatable(1f) }
+    var hasRevealed by remember { mutableStateOf(false) }
+    var settled by remember { mutableStateOf(emptyList<CurveSegment>()) }
+    var frame by remember { mutableStateOf<EquityMorphFrame?>(null) }
+    var handledPoints by remember { mutableStateOf(points) }
+    LaunchedEffect(points) {
+        val target = equityCurveSegments(points.map { it.equity })
+        if (!hasRevealed && target.isNotEmpty()) {
+            hasRevealed = true
+            handledPoints = points
+            settled = target
+            frame = null
+            progress.snapTo(0f)
+            progress.animateTo(1f, animationSpec = tween(900, easing = FastOutSlowInEasing))
+        } else if (hasRevealed && points != handledPoints) {
+            val oldFrame = frame
+            val fraction = morph.value
+            val source = if (oldFrame == null) settled else oldFrame.pair?.let { interpolateEquityCurves(it, fraction) } ?: oldFrame.fixed
+            val sourceAlpha = if (oldFrame == null) { if (settled.isEmpty()) 0f else 1f }
+                else oldFrame.startAlpha + (oldFrame.endAlpha - oldFrame.startAlpha) * fraction
+            val targetAlpha = if (target.isEmpty()) 0f else 1f
+            val pair = if (source.isNotEmpty() && target.isNotEmpty()) resampleEquityCurves(source, target) else null
+            val fixed = if (source.isNotEmpty()) source else target
+            progress.snapTo(1f)
+            morph.snapTo(0f)
+            frame = EquityMorphFrame(pair, fixed, sourceAlpha, targetAlpha)
+            handledPoints = points
+            morph.animateTo(1f, animationSpec = tween(450, easing = FastOutSlowInEasing))
+            settled = target
+            frame = null
+        } else {
+            handledPoints = points
+        }
     }
     val reveal by progress.asState()
+    val activeFrame = frame
+    val morphFraction by morph.asState()
+    val transitioning = activeFrame != null || points != handledPoints
 
     val pulse = rememberInfiniteTransition(label = "pulse")
     val pulseAlpha by pulse.animateFloat(
@@ -118,7 +159,10 @@ fun EquityCurve(
     val view = LocalView.current
     var selectedIndex by remember { mutableStateOf<Int?>(null) }
     var dragging by remember { mutableStateOf(false) }
-    val selection = selectedIndex?.takeIf { points.size >= 2 }?.coerceIn(0, (points.size - 1).coerceAtLeast(0))
+    LaunchedEffect(transitioning) {
+        if (transitioning) { selectedIndex = null; dragging = false }
+    }
+    val selection = selectedIndex?.takeIf { points.size >= 2 && !transitioning }?.coerceIn(0, (points.size - 1).coerceAtLeast(0))
     LaunchedEffect(points) {
         selectedIndex = if (points.size < 2) null else selectedIndex?.coerceIn(0, points.lastIndex)
     }
@@ -133,7 +177,7 @@ fun EquityCurve(
         val label = if (index == 0) "Start" else "Trade $index"
         "$label · ${TimeUtils.formatDate(point.time)} · ${if (hideAmounts) "••••" else Format.money(point.equity, currency)}"
     }
-    val interactive = scrubbable && points.size >= 2
+    val interactive = scrubbable && points.size >= 2 && !transitioning
     Column {
     if (scrubbable) {
         Box(Modifier.fillMaxWidth().heightIn(min = 28.dp), contentAlignment = Alignment.CenterStart) {
@@ -175,86 +219,61 @@ fun EquityCurve(
             )
         }
     }) {
-        if (points.size < 2) {
+        val curveAlpha = activeFrame?.let { it.startAlpha + (it.endAlpha - it.startAlpha) * morphFraction }
+            ?: if (points.size >= 2) 1f else 0f
+        val baselineAlpha = 1f - curveAlpha
+        if (baselineAlpha > 0f) {
             drawLine(
-                color = TextMuted.copy(alpha = 0.4f),
-                start = Offset(0f, size.height / 2f),
-                end = Offset(size.width, size.height / 2f),
+                color = TextMuted.copy(alpha = 0.4f * baselineAlpha),
+                start = Offset(0f, size.height / 2f), end = Offset(size.width, size.height / 2f),
                 pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8f, 10f)),
             )
-            return@Canvas
         }
+        if (curveAlpha <= 0f) return@Canvas
 
-        val values = points.map { it.equity }
-        val minValue = values.min()
-        val maxValue = values.max()
-        val span = (maxValue - minValue).takeIf { it > 0.0001 } ?: 1.0
         val padTop = 10.dp.toPx()
-        val padBottom = 6.dp.toPx()
-        val drawableHeight = size.height - padTop - padBottom
-        val stepX = size.width / (points.size - 1)
-
-        fun toOffset(index: Int): Offset {
-            val normalized = ((values[index] - minValue) / span).toFloat()
-            return Offset(
-                x = index * stepX,
-                y = padTop + drawableHeight * (1f - normalized),
-            )
+        val drawableHeight = size.height - padTop - 6.dp.toPx()
+        fun pixel(p: CurvePoint) = Offset((p.x * size.width).toFloat(), padTop + (p.y * drawableHeight).toFloat())
+        fun blended(a: CurvePoint, b: CurvePoint): CurvePoint {
+            val t = morphFraction.toDouble()
+            return CurvePoint(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
         }
-
-        val offsets = points.indices.map(::toOffset)
-        val line = Path().apply { smoothThrough(offsets) }
-        val area = Path().apply {
-            smoothThrough(offsets)
-            lineTo(offsets.last().x, size.height)
-            lineTo(offsets.first().x, size.height)
-            close()
+        val segments = activeFrame?.pair?.from ?: activeFrame?.fixed ?: settled
+        if (segments.isEmpty()) return@Canvas
+        val targets = activeFrame?.pair?.to
+        val first = pixel(if (targets == null) segments.first().p0 else blended(segments.first().p0, targets.first().p0))
+        val line = Path().apply { moveTo(first.x, first.y) }
+        val area = Path().apply { moveTo(first.x, first.y) }
+        var endPoint = first
+        segments.forEachIndexed { i, segment ->
+            val target = targets?.get(i)
+            val p1 = pixel(if (target == null) segment.p1 else blended(segment.p1, target.p1))
+            val p2 = pixel(if (target == null) segment.p2 else blended(segment.p2, target.p2))
+            val p3 = pixel(if (target == null) segment.p3 else blended(segment.p3, target.p3))
+            line.cubicTo(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y)
+            area.cubicTo(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y)
+            endPoint = p3
         }
-
+        area.lineTo(endPoint.x, size.height)
+        area.lineTo(first.x, size.height)
+        area.close()
         clipRect(right = size.width * reveal) {
-            drawPath(
-                path = area,
-                brush = Brush.verticalGradient(
-                    colors = listOf(fillTop, fillBottom),
-                    startY = padTop,
-                    endY = size.height,
-                ),
-            )
-            drawPath(
-                path = line,
-                color = lineColor,
-                style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round),
-            )
+            drawPath(area, Brush.verticalGradient(listOf(fillTop, fillBottom), startY = padTop, endY = size.height), alpha = curveAlpha)
+            drawPath(line, color = lineColor, alpha = curveAlpha, style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round))
         }
-
         if (showEndDot && reveal > 0.98f) {
-            val end = offsets.last()
-            drawCircle(
-                color = lineColor.copy(alpha = pulseAlpha),
-                radius = 9.dp.toPx(),
-                center = end,
-            )
-            drawCircle(color = lineColor, radius = 4.dp.toPx(), center = end)
-            drawCircle(color = White, radius = 1.6.dp.toPx(), center = end)
+            drawCircle(lineColor.copy(alpha = pulseAlpha * curveAlpha), radius = 9.dp.toPx(), center = endPoint)
+            drawCircle(lineColor.copy(alpha = curveAlpha), radius = 4.dp.toPx(), center = endPoint)
+            drawCircle(White.copy(alpha = curveAlpha), radius = 1.6.dp.toPx(), center = endPoint)
         }
         if (interactive && selection != null) {
-            val point = offsets[selection]
+            val segment = if (selection == 0) settled.first().p0 else settled[selection - 1].p3
+            val point = pixel(segment)
             drawLine(color = lineColor.copy(alpha = 0.65f), start = Offset(point.x, 0f), end = Offset(point.x, size.height), strokeWidth = 1.dp.toPx())
             drawCircle(color = lineColor, radius = 5.dp.toPx(), center = point)
             drawCircle(color = White, radius = 2.dp.toPx(), center = point)
         }
     }
-    }
-}
-
-/** Quadratic-ish smoothing through the given points. */
-private fun Path.smoothThrough(points: List<Offset>) {
-    moveTo(points.first().x, points.first().y)
-    for (i in 1 until points.size) {
-        val previous = points[i - 1]
-        val current = points[i]
-        val midX = (previous.x + current.x) / 2f
-        cubicTo(midX, previous.y, midX, current.y, current.x, current.y)
     }
 }
 
