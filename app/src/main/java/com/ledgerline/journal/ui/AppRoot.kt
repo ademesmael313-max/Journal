@@ -65,6 +65,8 @@ import com.ledgerline.journal.ui.screens.settings.SettingsViewModel
 import com.ledgerline.journal.ui.screens.trade.TradeDetailScreen
 import com.ledgerline.journal.ui.screens.trade.TradeDetailViewModel
 import com.ledgerline.journal.ui.screens.trade.TradeEditorScreen
+import com.ledgerline.journal.ui.screens.trade.PreTradeCheckInScreen
+import com.ledgerline.journal.ui.screens.trade.CheckInStep
 import com.ledgerline.journal.ui.screens.trade.TradeEditorViewModel
 import com.ledgerline.journal.ui.screens.trades.TradeListScreen
 import com.ledgerline.journal.ui.screens.trades.TradesViewModel
@@ -254,12 +256,17 @@ fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> 
                         resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
                     )
                 } else Modifier
-                TradeEditorScreen(
-                    viewModel = vm,
-                    modifier = editorModifier,
-                    onBack = { navController.popBackStack() },
-                    onSaved = { navController.popBackStack() },
-                )
+                val checkInStep by vm.checkInStep.collectAsStateWithLifecycle()
+                if (checkInStep == CheckInStep.EDITOR) {
+                    TradeEditorScreen(
+                        viewModel = vm,
+                        modifier = editorModifier,
+                        onBack = { navController.popBackStack() },
+                        onSaved = { navController.popBackStack() },
+                    )
+                } else {
+                    PreTradeCheckInScreen(vm, onBack = { navController.popBackStack() }, modifier = editorModifier)
+                }
             }
 
             composable(

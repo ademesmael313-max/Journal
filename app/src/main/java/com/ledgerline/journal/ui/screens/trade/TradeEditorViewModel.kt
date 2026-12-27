@@ -1,6 +1,7 @@
 package com.ledgerline.journal.ui.screens.trade
 
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.SavedStateHandle
 import com.ledgerline.journal.data.model.AssetClass
 import com.ledgerline.journal.data.model.Emotion
 import com.ledgerline.journal.data.model.MarketCondition
@@ -108,14 +109,49 @@ sealed interface EditorEvent {
     data class Error(val message: String) : EditorEvent
 }
 
+enum class CheckInStep { CHECK_IN, WARNING, EDITOR }
+
 class TradeEditorViewModel(
     tradeRepository: TradeRepository,
     profileRepository: ProfileRepository,
     private val tradeId: String?,
+    private val savedState: SavedStateHandle = SavedStateHandle(),
 ) : JournalViewModel(tradeRepository, profileRepository) {
 
     private val _uiState = MutableStateFlow(EditorUiState())
     val uiState: StateFlow<EditorUiState> = _uiState.asStateFlow()
+
+    private val _checkInStep = MutableStateFlow(
+        if (tradeId != null) CheckInStep.EDITOR else
+            savedState.get<String>("checkInStep")?.let { name -> CheckInStep.entries.firstOrNull { it.name == name } } ?: CheckInStep.CHECK_IN,
+    )
+    val checkInStep: StateFlow<CheckInStep> = _checkInStep.asStateFlow()
+
+    fun setCheckInStep(step: CheckInStep) {
+        savedState["checkInStep"] = step.name
+        _checkInStep.value = step
+    }
+
+    private fun restoreCheckIn(form: TradeForm): TradeForm = form.copy(
+        emotion = savedState.get<String>("checkInEmotion")?.let { name -> Emotion.entries.firstOrNull { it.name == name } },
+        focusLevel = savedState["checkInFocus"] ?: "",
+        sleepHours = savedState["checkInSleep"] ?: "",
+        strategy = savedState["checkInStrategy"] ?: form.strategy,
+        checklistStrategy = savedState["checkInChecklistStrategy"] ?: "",
+        checklistRules = savedState.get<ArrayList<String>>("checkInRules")?.toList() ?: emptyList(),
+        checklistCompleted = savedState.get<ArrayList<String>>("checkInCompleted")?.toList() ?: emptyList(),
+    )
+
+    private fun saveCheckIn(form: TradeForm) {
+        if (tradeId != null) return
+        savedState["checkInEmotion"] = form.emotion?.name
+        savedState["checkInFocus"] = form.focusLevel
+        savedState["checkInSleep"] = form.sleepHours
+        savedState["checkInStrategy"] = form.strategy
+        savedState["checkInChecklistStrategy"] = form.checklistStrategy
+        savedState["checkInRules"] = ArrayList(form.checklistRules)
+        savedState["checkInCompleted"] = ArrayList(form.checklistCompleted)
+    }
 
     private val _events = Channel<EditorEvent>(Channel.BUFFERED)
     val events: Flow<EditorEvent> = _events.receiveAsFlow()
@@ -127,7 +163,7 @@ class TradeEditorViewModel(
             val existing = tradeId?.let { id -> list.firstOrNull { it.id == id } }
             _uiState.update {
                 it.copy(
-                    form = existing?.let(::formFromTrade) ?: newForm(prof),
+                    form = existing?.let(::formFromTrade) ?: if (tradeId == null) restoreCheckIn(newForm(prof)) else newForm(prof),
                     profile = prof,
                     existing = existing,
                     loading = false,
@@ -146,6 +182,7 @@ class TradeEditorViewModel(
 
     fun update(transform: (TradeForm) -> TradeForm) {
         _uiState.update { it.copy(form = transform(it.form), errors = emptyMap()) }
+        saveCheckIn(_uiState.value.form)
     }
 
     fun setSide(side: Side) = update { it.copy(side = side) }
