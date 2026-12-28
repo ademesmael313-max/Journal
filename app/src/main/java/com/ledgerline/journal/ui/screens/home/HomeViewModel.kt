@@ -12,6 +12,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -134,6 +135,16 @@ class HomeViewModel(tradeRepository: TradeRepository, profileRepository: Profile
             } finally { _closeBusy.value = false }
         }
     }
+
+    // This uses all trades rather than the selected dashboard period. Date/zone changes and
+    // repository snapshots recompute on Default; the 30-second clock alone does not.
+    private val disciplineDate = clock.map { now ->
+        val zone = ZoneId.systemDefault()
+        now.atZone(zone).toLocalDate() to zone
+    }.distinctUntilChanged()
+    val disciplineStreak: StateFlow<DisciplineStreak?> = combine(trades, disciplineDate) { list, (today, zone) ->
+        list?.let { calculateDisciplineStreak(it, today, zone) }
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val visibleClock = combine(clock, breakPreferences.changes) { now, _ -> now }
     val uiState: StateFlow<HomeUiState> = combine(trades, profile, period, visibleClock, privacyOverride) { list, p, selected, now, privacy ->
