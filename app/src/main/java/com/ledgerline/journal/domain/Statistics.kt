@@ -97,6 +97,35 @@ data class JournalStats(
         }
 }
 
+/** Shared aggregate formulas for closed trades, including flat trades in the win-rate denominator. */
+internal data class ClosedTradeResults(
+    val count: Int,
+    val wins: Int,
+    val winRate: Float,
+    val netPnl: Double,
+    val avgPnl: Double?,
+    val avgR: Double?,
+    val rCount: Int,
+    val totalR: Double,
+)
+
+/** The caller supplies closed trades in the desired order. */
+internal fun closedTradeResults(closed: List<Trade>): ClosedTradeResults {
+    val wins = closed.count { it.result == Outcome.WIN }
+    val net = closed.sumOf { it.pnl }
+    val rs = closed.mapNotNull { it.r }
+    return ClosedTradeResults(
+        count = closed.size,
+        wins = wins,
+        winRate = if (closed.isEmpty()) 0f else wins.toFloat() / closed.size,
+        netPnl = net,
+        avgPnl = if (closed.isEmpty()) null else net / closed.size,
+        avgR = rs.takeIf { it.isNotEmpty() }?.average(),
+        rCount = rs.size,
+        totalR = rs.sum(),
+    )
+}
+
 /**
  * Derives every number the dashboard, analytics and list screens show.
  * Pure and synchronous — cheap enough to run on every Firestore snapshot.
@@ -110,7 +139,8 @@ fun computeStats(
     val closed = trades.filter { it.isClosed }.sortedBy { it.exitTime ?: it.entryTime }
     val open = trades.filter { it.isOpen }
 
-    val wins = closed.count { it.result == Outcome.WIN }
+    val results = closedTradeResults(closed)
+    val wins = results.wins
     val losses = closed.count { it.result == Outcome.LOSS }
     val breakeven = closed.size - wins - losses
 
@@ -119,7 +149,7 @@ fun computeStats(
 
     val grossProfit = winTrades.sumOf { it.pnl }
     val grossLoss = -lossTrades.sumOf { it.pnl }
-    val netPnl = closed.sumOf { it.pnl }
+    val netPnl = results.netPnl
     val totalFees = closed.sumOf { it.fees }
 
     val profitFactor = when {
@@ -127,7 +157,6 @@ fun computeStats(
         else -> grossProfit / grossLoss
     }
 
-    val rs = closed.mapNotNull { it.r }
     val winRs = winTrades.mapNotNull { it.r }
     val lossRs = lossTrades.mapNotNull { it.r }
 
@@ -201,7 +230,7 @@ fun computeStats(
         wins = wins,
         losses = losses,
         breakeven = breakeven,
-        winRate = if (closed.isEmpty()) 0f else wins.toFloat() / closed.size,
+        winRate = results.winRate,
         netPnl = netPnl,
         grossProfit = grossProfit,
         grossLoss = grossLoss,
@@ -214,10 +243,10 @@ fun computeStats(
         bestTrade = closed.maxByOrNull { it.pnl },
         worstTrade = closed.minByOrNull { it.pnl },
         totalFees = totalFees,
-        avgR = rs.takeIf { it.isNotEmpty() }?.average(),
+        avgR = results.avgR,
         avgWinR = winRs.takeIf { it.isNotEmpty() }?.average(),
         avgLossR = lossRs.takeIf { it.isNotEmpty() }?.average(),
-        totalR = rs.sum(),
+        totalR = results.totalR,
         currentStreak = current,
         maxWinStreak = maxWin,
         maxLossStreak = maxLoss,

@@ -34,11 +34,8 @@ internal fun filterDashboardTrades(trades: List<Trade>, period: DashboardPeriod,
 
 internal fun dashboardMistakeLosses(periodTrades: List<Trade>): List<MistakeLoss> = lossByMistake(periodTrades.filter { !it.isOpen }).take(3)
 
-/** Only closed trades with a checklist participate; every listed rule must be checked. */
-internal fun checklistCompletion(trades: List<Trade>): Pair<Int, Int> {
-    val eligible = trades.filter { !it.isOpen && it.checklistRules.isNotEmpty() }
-    return eligible.count { trade -> trade.checklistRules.all { it in trade.checklistCompleted } } to eligible.size
-}
+/** Kept for existing callers; the shared domain definition drives both screens. */
+internal fun checklistCompletion(trades: List<Trade>): Pair<Int, Int> = com.ledgerline.journal.domain.checklistCompletion(trades)
 
 internal data class DailySections(val risk: DailyRisk, val open: List<Trade>)
 internal fun dailySections(trades: List<Trade>, limit: Double, today: LocalDate, zone: ZoneId) = DailySections(
