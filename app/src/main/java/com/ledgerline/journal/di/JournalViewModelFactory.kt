@@ -32,14 +32,15 @@ class JournalViewModelFactory(
     private fun <T : ViewModel> createModel(modelClass: Class<T>, savedState: SavedStateHandle): T {
         val trades = if (guest) container.localTrades else requireNotNull(container.tradeRepository) { "Firebase is not configured yet" }
         val profiles = if (guest) container.localProfile else requireNotNull(container.profileRepository) { "Firebase is not configured yet" }
+        val breakOwner = if (guest) "guest" else "uid:${container.authRepository?.currentUser()?.uid.orEmpty()}"
 
         val viewModel: ViewModel = when {
             modelClass.isAssignableFrom(PlaybookViewModel::class.java) -> PlaybookViewModel(profiles)
-            modelClass.isAssignableFrom(HomeViewModel::class.java) -> HomeViewModel(trades, profiles)
+            modelClass.isAssignableFrom(HomeViewModel::class.java) -> HomeViewModel(trades, profiles, container.lossBreakPreferences, breakOwner)
             modelClass.isAssignableFrom(TradesViewModel::class.java) -> TradesViewModel(trades, profiles, savedState)
             modelClass.isAssignableFrom(AnalyticsViewModel::class.java) -> AnalyticsViewModel(trades, profiles)
             modelClass.isAssignableFrom(TradeEditorViewModel::class.java) ->
-                TradeEditorViewModel(trades, profiles, tradeId, savedState)
+                TradeEditorViewModel(trades, profiles, tradeId, savedState, container.lossBreakPreferences, breakOwner)
             modelClass.isAssignableFrom(TradeDetailViewModel::class.java) ->
                 TradeDetailViewModel(trades, profiles, tradeId)
             modelClass.isAssignableFrom(SettingsViewModel::class.java) ->

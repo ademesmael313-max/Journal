@@ -1,6 +1,10 @@
 package com.ledgerline.journal.ui.screens.trade
 
 import androidx.lifecycle.viewModelScope
+import com.ledgerline.journal.breaks.LossBreakPreferences
+import com.ledgerline.journal.domain.LossBreak
+import com.ledgerline.journal.domain.calculateLossBreak
+import java.time.ZoneId
 import androidx.lifecycle.SavedStateHandle
 import com.ledgerline.journal.data.model.AssetClass
 import com.ledgerline.journal.data.model.Emotion
@@ -134,6 +138,8 @@ class TradeEditorViewModel(
     profileRepository: ProfileRepository,
     private val tradeId: String?,
     private val savedState: SavedStateHandle = SavedStateHandle(),
+    private val breakPreferences: LossBreakPreferences,
+    private val breakOwner: String,
 ) : JournalViewModel(tradeRepository, profileRepository) {
 
     private val _uiState = MutableStateFlow(EditorUiState())
@@ -144,6 +150,15 @@ class TradeEditorViewModel(
             savedState.get<String>("checkInStep")?.let { name -> CheckInStep.entries.firstOrNull { it.name == name } } ?: CheckInStep.CHECK_IN,
     )
     val checkInStep: StateFlow<CheckInStep> = _checkInStep.asStateFlow()
+    val breakChanges = breakPreferences.changes
+
+    /** Only new-trade check-in calls this; editing and importing are unaffected. */
+    fun currentLossBreak(): LossBreak? {
+        if (tradeId != null) return null
+        val now = Instant.now()
+        val zone = ZoneId.systemDefault()
+        return calculateLossBreak(trades.value.orEmpty(), breakPreferences.settings(), breakPreferences.dismissedIds(breakOwner, now.atZone(zone).toLocalDate()), now, zone)
+    }
 
     fun setCheckInStep(step: CheckInStep) {
         savedState["checkInStep"] = step.name

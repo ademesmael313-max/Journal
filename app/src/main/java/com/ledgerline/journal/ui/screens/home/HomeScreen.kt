@@ -22,6 +22,10 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
 import com.ledgerline.journal.data.model.Trade
 import com.ledgerline.journal.domain.*
 import com.ledgerline.journal.ui.components.*
@@ -35,6 +39,12 @@ import java.time.format.FormatStyle
 @Composable
 fun HomeScreen(viewModel: HomeViewModel, onOpenTrade: (String) -> Unit, onNewTrade: () -> Unit, onOpenJournal: () -> Unit, onOpenAnalytics: () -> Unit, onOpenSessions: () -> Unit, onOpenRisk: () -> Unit, onOpenCharts: () -> Unit, onOpenSettings: () -> Unit, onClosed: (CloseTradeReceipt) -> Unit, tradeCardModifier: @Composable (String) -> Modifier = { Modifier }) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, viewModel) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) { viewModel.refreshClock(); delay(30_000) }
+        }
+    }
     val busy by viewModel.privacyBusy.collectAsStateWithLifecycle()
     val privacyError by viewModel.privacyError.collectAsStateWithLifecycle()
     val closing by viewModel.closeBusy.collectAsStateWithLifecycle()
@@ -65,6 +75,13 @@ fun HomeScreen(viewModel: HomeViewModel, onOpenTrade: (String) -> Unit, onNewTra
         }
         privacyError?.let { Text(it, color = Loss); TextButton(onClick = viewModel::dismissPrivacyError) { Text("Dismiss") } }
         if (state.loading) CircularProgressIndicator() else DailyRiskCard(state, onOpenSettings)
+        state.lossBreak?.let { pause ->
+            LedgerCard {
+                Text("A moment to pause", style = MaterialTheme.typography.titleMedium)
+                Text("You may want to take a short break. About ${breakMinutesRemaining(pause)} min remaining.", color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = viewModel::dismissLossBreak) { Text("Dismiss") }
+            }
+        }
         if (!state.loading && state.openTrades.isNotEmpty()) {
             Text("Open trades", style = MaterialTheme.typography.titleLarge)
             state.openTrades.forEach { trade ->

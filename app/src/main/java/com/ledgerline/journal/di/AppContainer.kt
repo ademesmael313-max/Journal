@@ -2,6 +2,7 @@ package com.ledgerline.journal.di
 
 import android.annotation.SuppressLint
 import android.app.Application
+import com.ledgerline.journal.breaks.LossBreakPreferences
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -47,6 +48,7 @@ class AppContainer(private val app: Application) {
         ProfileRepository(it) { auth?.currentUser?.uid }
     }
 
+    val lossBreakPreferences = LossBreakPreferences(app)
     val localTrades = LocalTradeRepository(app)
     val localProfile = LocalProfileRepository(app)
     val googleDriveSyncRepository = GoogleDriveSyncRepository(app)
