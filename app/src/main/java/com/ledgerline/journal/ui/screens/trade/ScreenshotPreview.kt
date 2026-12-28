@@ -19,12 +19,12 @@ import kotlinx.coroutines.withContext
 
 /** Decodes a bounded preview off the UI thread; inaccessible documents are handled gracefully. */
 @Composable
-fun ScreenshotPreview(reference: String?) {
+fun ScreenshotPreview(reference: String?, modifier: Modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
     val context = LocalContext.current
-    val preview by produceState<Bitmap?>(initialValue = null, reference) {
-        value = null
-        if (reference == null) return@produceState
-        value = withContext(Dispatchers.IO) {
+    val preview by produceState<PreviewState>(initialValue = PreviewState.Loading, reference) {
+        value = PreviewState.Loading
+        if (reference == null) { value = PreviewState.Unavailable; return@produceState }
+        val bitmap = withContext(Dispatchers.IO) {
             runCatching {
                 val uri = Uri.parse(reference)
                 require(uri.scheme == "content")
@@ -37,10 +37,17 @@ fun ScreenshotPreview(reference: String?) {
                 context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
             }.getOrNull()
         }
+        value = bitmap?.let { PreviewState.Ready(it) } ?: PreviewState.Unavailable
     }
-    if (preview != null) {
-        Image(preview!!.asImageBitmap(), contentDescription = "Trade screenshot", modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp), contentScale = ContentScale.Fit)
-    } else {
-        Text("Screenshot preview unavailable. Reattach it on this device if needed.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+    when (val result = preview) {
+        is PreviewState.Ready -> Image(result.bitmap.asImageBitmap(), contentDescription = "Trade screenshot", modifier = modifier, contentScale = ContentScale.Fit)
+        PreviewState.Loading -> Text("Loading screenshot…", modifier = modifier, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+        PreviewState.Unavailable -> Text("Screenshot preview unavailable. Reattach it on this device if needed.", modifier = modifier, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
     }
+}
+
+private sealed interface PreviewState {
+    data object Loading : PreviewState
+    data object Unavailable : PreviewState
+    data class Ready(val bitmap: Bitmap) : PreviewState
 }

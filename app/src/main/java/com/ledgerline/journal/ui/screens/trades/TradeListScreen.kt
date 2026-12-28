@@ -54,7 +54,7 @@ fun TradeListScreen(viewModel: TradesViewModel, onOpenTrade: (String) -> Unit, o
         item(key = "search") {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 LedgerTextField(state.filters.query, viewModel::setQuery, "Search trades", modifier = Modifier.weight(1f), placeholder = "Symbol, strategy, notes…")
-                OutlinedButton(onClick = { showFilters = true }) { Text(if (state.filters.activeCount == 0) "Filters" else "Filters (${state.filters.activeCount})") }
+                OutlinedButton(onClick = { showFilters = true }) { Text("Filters (${state.filters.activeCount})") }
             }
         }
         item(key = "view") {
