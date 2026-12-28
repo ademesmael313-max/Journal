@@ -46,6 +46,7 @@ class LocalProfileRepository(context: Context) : ProfileRepository(null, { null 
     private val prefs = context.getSharedPreferences("ledgerline_guest", Context.MODE_PRIVATE)
     private val state = MutableStateFlow(runCatching { profileFromDocument(JSONObject(prefs.getString("profile", "{}" )).toMap()) }.getOrDefault(UserProfile()))
     override fun observeProfile(): Flow<UserProfile?> = state
+    override suspend fun saveHideAmounts(hidden: Boolean): Result<Unit> = save(state.value.copy(hideAmounts = hidden))
     override suspend fun savePlaybook(playbook: Map<String, String>): Result<Unit> = save(state.value.copy(playbook = playbook))
     override suspend fun saveSettings(profile: UserProfile): Result<Unit> {
         val current = state.value
