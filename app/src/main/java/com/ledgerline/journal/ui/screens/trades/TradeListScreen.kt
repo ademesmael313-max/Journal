@@ -42,7 +42,7 @@ fun TradeListScreen(viewModel: TradesViewModel, onOpenTrade: (String) -> Unit, o
             onCalendarRequestHandled()
         }
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 100.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 20.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Eyebrow("YOUR RECORD", color = Signal); Text("The journal", style = MaterialTheme.typography.headlineMedium); Text("${state.shown} of ${state.total} trades", color = TextSecondary) }
         item { LedgerTextField(state.filters.query, viewModel::setQuery, "Search trades", placeholder = "Symbol, strategy, notes…") }
         item { Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { ResultFilter.entries.forEach { filter -> LedgerFilterChip(state.filters.result == filter, filter.label, { viewModel.setResult(filter) }) } } }

@@ -17,6 +17,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -30,13 +34,22 @@ import com.ledgerline.journal.util.Format
 import com.ledgerline.journal.util.TimeUtils
 
 @Composable
-fun HomeScreen(viewModel: HomeViewModel, onOpenTrade: (String) -> Unit, onNewTrade: () -> Unit, onOpenJournal: () -> Unit, onOpenAnalytics: () -> Unit, onOpenSessions: () -> Unit, onOpenRisk: () -> Unit, onOpenCharts: () -> Unit, tradeCardModifier: @Composable (String) -> Modifier = { Modifier }) {
+fun HomeScreen(viewModel: HomeViewModel, onOpenTrade: (String) -> Unit, onNewTrade: () -> Unit, onOpenJournal: () -> Unit, onOpenAnalytics: () -> Unit, onOpenSessions: () -> Unit, onOpenRisk: () -> Unit, onOpenCharts: () -> Unit, onOpenSettings: () -> Unit, tradeCardModifier: @Composable (String) -> Modifier = { Modifier }) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val stats = state.stats
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Spacer(Modifier.height(10.dp))
-        Eyebrow("LEDGERLINE / DASHBOARD", color = Signal)
-        Text("Dashboard", style = MaterialTheme.typography.headlineMedium)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Eyebrow("LEDGERLINE / TODAY", color = Signal)
+                Text("Today", style = MaterialTheme.typography.headlineMedium)
+            }
+            val name = state.profile.displayName.ifBlank { state.profile.email.substringBefore('@') }
+            val initials = name.trim().split(Regex("\\s+")).filter { it.isNotBlank() }.take(2).mapNotNull { it.firstOrNull()?.uppercase() }.joinToString("")
+            IconButton(onClick = onOpenSettings, modifier = Modifier.size(48.dp).semantics { contentDescription = "Open settings" }) {
+                if (initials.isNotEmpty()) Text(initials, style = MaterialTheme.typography.labelLarge) else Icon(Icons.Rounded.Person, contentDescription = null)
+            }
+        }
         Text("Review your performance and trading process.", color = TextSecondary)
         SecondaryButton("Open market charts", onOpenCharts)
         SecondaryButton("View market sessions", onOpenSessions)
@@ -97,7 +110,7 @@ fun HomeScreen(viewModel: HomeViewModel, onOpenTrade: (String) -> Unit, onNewTra
             }
         }
         TextButton(onClick = onOpenAnalytics) { Text("Explore your insights →") }
-        Spacer(Modifier.height(85.dp))
+        Spacer(Modifier.height(16.dp))
     }
 }
 

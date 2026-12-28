@@ -75,7 +75,7 @@ fun ChartsScreen(onBack: () -> Unit) {
         }
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        TextButton(onClick = onBack) { Text("← Dashboard") }
+        TextButton(onClick = onBack) { Text("← Today") }
         Eyebrow("MARKET VIEW", color = Signal)
         Text("Charts", style = MaterialTheme.typography.headlineMedium)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

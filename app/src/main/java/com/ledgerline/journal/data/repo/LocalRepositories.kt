@@ -46,6 +46,12 @@ class LocalProfileRepository(context: Context) : ProfileRepository(null, { null 
     private val prefs = context.getSharedPreferences("ledgerline_guest", Context.MODE_PRIVATE)
     private val state = MutableStateFlow(runCatching { profileFromDocument(JSONObject(prefs.getString("profile", "{}" )).toMap()) }.getOrDefault(UserProfile()))
     override fun observeProfile(): Flow<UserProfile?> = state
+    override suspend fun savePlaybook(playbook: Map<String, String>): Result<Unit> = save(state.value.copy(playbook = playbook))
+    override suspend fun saveSettings(profile: UserProfile): Result<Unit> {
+        val current = state.value
+        return save(profile.copy(playbook = current.playbook, dailyWentWell = current.dailyWentWell, dailyImprove = current.dailyImprove,
+            uid = current.uid, email = current.email, displayName = current.displayName, photoUrl = current.photoUrl, createdAt = current.createdAt))
+    }
     override suspend fun saveDailyReview(date: String, wentWell: String, improve: String): Result<Unit> {
         if (runCatching { java.time.LocalDate.parse(date) }.isFailure) return Result.failure(IllegalArgumentException("Invalid review date"))
         return save(state.value.copy(dailyWentWell = state.value.dailyWentWell + (date to wentWell), dailyImprove = state.value.dailyImprove + (date to improve)))

@@ -7,6 +7,7 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.CreationExtras
 import com.ledgerline.journal.ui.screens.analytics.AnalyticsViewModel
 import com.ledgerline.journal.ui.screens.home.HomeViewModel
+import com.ledgerline.journal.ui.screens.playbook.PlaybookViewModel
 import com.ledgerline.journal.ui.screens.settings.SettingsViewModel
 import com.ledgerline.journal.ui.screens.trade.TradeDetailViewModel
 import com.ledgerline.journal.ui.screens.trade.TradeEditorViewModel
@@ -33,6 +34,7 @@ class JournalViewModelFactory(
         val profiles = if (guest) container.localProfile else requireNotNull(container.profileRepository) { "Firebase is not configured yet" }
 
         val viewModel: ViewModel = when {
+            modelClass.isAssignableFrom(PlaybookViewModel::class.java) -> PlaybookViewModel(profiles)
             modelClass.isAssignableFrom(HomeViewModel::class.java) -> HomeViewModel(trades, profiles)
             modelClass.isAssignableFrom(TradesViewModel::class.java) -> TradesViewModel(trades, profiles)
             modelClass.isAssignableFrom(AnalyticsViewModel::class.java) -> AnalyticsViewModel(trades, profiles)

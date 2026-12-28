@@ -31,7 +31,7 @@ fun SessionTrackerScreen(onBack: () -> Unit) {
     val timeFormat = remember { DateTimeFormatter.ofPattern("EEE, d MMM · HH:mm:ss", Locale.getDefault()) }
     val windowFormat = remember { DateTimeFormatter.ofPattern("EEE HH:mm", Locale.getDefault()) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TextButton(onClick = onBack) { Text("← Dashboard") }
+        TextButton(onClick = onBack) { Text("← Today") }
         Eyebrow("MARKET HOURS", color = Signal)
         Text("Session tracker", style = MaterialTheme.typography.headlineMedium)
         Text(now.atZone(zone).format(timeFormat), style = MaterialTheme.typography.titleLarge)

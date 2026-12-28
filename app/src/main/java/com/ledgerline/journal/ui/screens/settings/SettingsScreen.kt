@@ -23,7 +23,7 @@ import com.ledgerline.journal.ui.components.*
 import com.ledgerline.journal.ui.theme.*
 
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel, guest: Boolean = false, onSignedOut: () -> Unit) {
+fun SettingsScreen(viewModel: SettingsViewModel, guest: Boolean = false, onBack: () -> Unit, onSignedOut: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var mt5Account by remember { mutableStateOf("") }
@@ -82,6 +82,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, guest: Boolean = false, onSigne
     state.message?.let { msg -> LaunchedEffect(msg) { Toast.makeText(context, msg, Toast.LENGTH_LONG).show(); viewModel.dismissMessage() } }
     if (confirmDelete) ConfirmDialog("Delete all trades?", "All ${state.tradeCount} trades will be permanently removed from your account.", "Delete all", { confirmDelete = false; viewModel.deleteAllTrades() }, { confirmDelete = false }, destructive = true)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        LedgerTopBar("Settings", onBack = onBack)
         Eyebrow("YOUR SPACE", color = Signal)
         Text("Your journal, your rules.", style = MaterialTheme.typography.headlineMedium)
         LedgerCard { Text(if (guest) "Local guest journal" else state.displayName.ifBlank { "Google account" }, style = MaterialTheme.typography.titleMedium); Text(if (guest) "Stored only on this device; not synced to Google." else state.email, color = TextSecondary) }
@@ -101,29 +102,6 @@ fun SettingsScreen(viewModel: SettingsViewModel, guest: Boolean = false, onSigne
         NumberField(propLoss, { v -> propLoss = v; v.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 }?.let { n -> viewModel.updateProfile { it.copy(propMaxLoss = n) } } }, "Fixed maximum loss amount")
         NumberField(propTarget, { v -> propTarget = v; v.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 }?.let { n -> viewModel.updateProfile { it.copy(propProfitTarget = n) } } }, "Profit target amount")
         PrimaryButton("Save tracker settings", viewModel::saveProfile, enabled = state.dirty && listOf(propCurrent, propLoss, propTarget).all { it.toDoubleOrNull()?.let { n -> n.isFinite() && n >= 0 } == true }, loading = state.saving)
-        Text("Trading playbook", style = MaterialTheme.typography.titleLarge)
-        Text("Create a model and list its rules, one per line. Apply it from the trade editor. Press Save preferences to keep changes.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-        var modelName by remember { mutableStateOf("") }
-        var modelRules by remember { mutableStateOf("") }
-        LedgerTextField(modelName, { modelName = it.take(80) }, "Model name")
-        LedgerTextField(modelRules, { modelRules = it.take(4000) }, "Rules, one per line", singleLine = false, minLines = 3)
-        val validRules = modelRules.lines().map { it.trim() }.filter { it.isNotBlank() }.distinct()
-        SecondaryButton("Add or update model", {
-            val name = modelName.trim()
-            viewModel.updateProfile { p -> p.copy(playbook = p.playbook + (name to validRules.joinToString("\n"))) }
-            modelName = ""; modelRules = ""
-        }, enabled = modelName.isNotBlank() && validRules.isNotEmpty() && validRules.size <= 30)
-        state.draft.playbook.toSortedMap().forEach { (name, rules) ->
-            LedgerCard {
-                Text(name, style = MaterialTheme.typography.titleMedium)
-                Text("${rules.lines().count { it.isNotBlank() }} rules", color = TextSecondary)
-                Row {
-                    TextButton(onClick = { modelName = name; modelRules = rules }) { Text("Edit") }
-                    TextButton(onClick = { viewModel.updateProfile { p -> p.copy(playbook = p.playbook - name) } }) { Text("Remove") }
-                }
-            }
-        }
-        PrimaryButton("Save playbook changes", viewModel::saveProfile, enabled = state.dirty, loading = state.saving)
         Text("Journal tools", style = MaterialTheme.typography.titleLarge)
         Text("Economic calendar", style = MaterialTheme.typography.titleMedium)
         Text("Check upcoming events on Forex Factory. Opens an external website.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
@@ -169,7 +147,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, guest: Boolean = false, onSigne
         SecondaryButton("Save Notion settings", { viewModel.updateNotionConfig(notionToken, notionDbId) }, enabled = state.busyLabel == null)
         SecondaryButton("Sync trades to Notion", { viewModel.syncToNotion() }, enabled = state.busyLabel == null)
         SecondaryButton("Add demo trades", viewModel::addDemoTrades, enabled = state.busyLabel == null)
-        SecondaryButton(if (guest) "Leave guest mode" else "Sign out", { ReviewReminder.disable(context); viewModel.signOut(); onSignedOut() })
+        SecondaryButton(if (guest) "Leave guest mode" else "Sign out", { ReviewReminder.disable(context); viewModel.signOut(onSignedOut) })
         DangerButton("Delete all trades", { confirmDelete = true }, enabled = state.busyLabel == null && state.tradeCount > 0)
         state.busyLabel?.let { Text(it, color = TextSecondary) }
         Spacer(Modifier.height(32.dp))

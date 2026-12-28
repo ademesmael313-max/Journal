@@ -27,7 +27,7 @@ fun RiskCalculatorScreen(onBack: () -> Unit, warningPercent: Double?) {
     val ready = values.all { it != null } && (target.isBlank() || target.toBigDecimalOrNull() != null)
     val result = if (ready) runCatching { calculateRisk(values[0]!!, values[1]!!, values[2]!!, values[3]!!, values[4]!!, target.takeIf { it.isNotBlank() }?.toBigDecimalOrNull()) } else null
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TextButton(onClick = onBack) { Text("← Dashboard") }
+        TextButton(onClick = onBack) { Text("← Today") }
         Eyebrow("POSITION SIZING", color = Signal)
         Text("Risk calculator", style = MaterialTheme.typography.headlineMedium)
         Text("Estimate a position from your account risk and MT5 symbol specifications.", color = TextSecondary)

@@ -130,7 +130,7 @@ class SettingsViewModel(
         val draft = _uiState.value.draft
         _uiState.update { it.copy(saving = true) }
         viewModelScope.launch {
-            profileRepository.save(draft).fold(
+            profileRepository.saveSettings(draft).fold(
                 onSuccess = {
                     _uiState.update { it.copy(saving = false, dirty = false, message = "Settings saved") }
                 },
@@ -177,8 +177,8 @@ class SettingsViewModel(
         }
     }
 
-    fun signOut() {
-        viewModelScope.launch { authRepository?.signOut() }
+    fun signOut(onDone: () -> Unit) {
+        viewModelScope.launch { authRepository?.signOut(); onDone() }
     }
 
     fun dismissMessage() {

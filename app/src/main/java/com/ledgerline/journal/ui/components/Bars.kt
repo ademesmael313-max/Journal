@@ -28,9 +28,10 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.QueryStats
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material.icons.rounded.Bookmarks
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -63,94 +64,68 @@ private data class BottomItem(
 )
 
 private val bottomItems = listOf(
-    BottomItem(Routes.HOME, "Home", Icons.Rounded.Home),
+    BottomItem(Routes.HOME, "Today", Icons.Rounded.Home),
     BottomItem(Routes.JOURNAL, "Journal", Icons.Rounded.MenuBook),
     BottomItem(Routes.ANALYTICS, "Insights", Icons.Rounded.QueryStats),
-    BottomItem(Routes.SETTINGS, "You", Icons.Rounded.Settings),
+    BottomItem(Routes.PLAYBOOK, "Playbook", Icons.Rounded.Bookmarks),
 )
 
-/** Floating navigation with a shared, elastic active indicator. */
+/** Four selectable tabs and a distinct centre action. */
 @Composable
 fun LedgerBottomBar(
     currentRoute: String?,
     onSelect: (String) -> Unit,
+    onNewTrade: () -> Unit,
     modifier: Modifier = Modifier,
+    newTradeModifier: Modifier = Modifier,
 ) {
     val selectedIndex = bottomItems.indexOfFirst { it.route == currentRoute }
-    val transition = updateTransition(selectedIndex.coerceAtLeast(0), label = "navigation pill")
-    // Different edge stiffnesses make the leading edge arrive before the trailing edge.
+    val slot = if (selectedIndex < 2) selectedIndex.coerceAtLeast(0) else selectedIndex + 1
+    val transition = updateTransition(slot, label = "navigation pill")
     val leadingStart by transition.animateFloat(transitionSpec = {
         spring(dampingRatio = 0.95f, stiffness = if (targetState < initialState) 500f else 220f)
     }, label = "navigation pill start") { it.toFloat() }
     val leadingEnd by transition.animateFloat(transitionSpec = {
         spring(dampingRatio = 0.95f, stiffness = if (targetState > initialState) 500f else 220f)
     }, label = "navigation pill end") { it.toFloat() + 1f }
-
     var rowHeight by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(26.dp))
+    BoxWithConstraints(modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).padding(top = 12.dp)) {
+        val itemWidth = (maxWidth - 12.dp) / 5
+        Box(Modifier.matchParentSize().clip(RoundedCornerShape(26.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f), RoundedCornerShape(26.dp))
-            .padding(6.dp)
-            .selectableGroup(),
-    ) {
-        val itemWidth = maxWidth / bottomItems.size
-        if (selectedIndex >= 0) {
-            // Cap stretching across long jumps, so the highlight stays a compact bubble.
-            val center = ((leadingStart + leadingEnd) / 2f).coerceIn(0.5f, bottomItems.size - 0.5f)
-            val width = (leadingEnd - leadingStart).coerceIn(1f, 1.4f)
-                .coerceAtMost(2f * minOf(center, bottomItems.size - center))
-            Box(
-                Modifier.offset(x = itemWidth * (center - width / 2f))
-                    .width(itemWidth * width)
-                    .height(with(density) { rowHeight.toDp() })
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Signal.copy(alpha = 0.24f))
-                    .testTag("bottom-nav-indicator"),
-            )
-        }
-        Row(modifier = Modifier.onSizeChanged { rowHeight = it.height }, verticalAlignment = Alignment.CenterVertically) {
-            bottomItems.forEach { item ->
-                val selected = currentRoute == item.route
-                val tint by animateColorAsState(
-                    targetValue = if (selected) White else TextMuted,
-                    label = "navTint",
-                )
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 55.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(item.route) })
-                        .padding(vertical = 9.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Icon(item.icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.height(3.dp))
-                    Text(item.label, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1)
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f), RoundedCornerShape(26.dp)))
+        Box(Modifier.padding(6.dp)) {
+            if (selectedIndex >= 0) {
+                val center = ((leadingStart + leadingEnd) / 2f).coerceIn(0.5f, 4.5f)
+                val width = (leadingEnd - leadingStart).coerceIn(1f, 1.4f).coerceAtMost(2f * minOf(center, 5f - center))
+                Box(Modifier.offset(x = itemWidth * (center - width / 2f)).width(itemWidth * width)
+                    .height(with(density) { rowHeight.toDp() }).clip(RoundedCornerShape(20.dp))
+                    .background(Signal.copy(alpha = 0.24f)).testTag("bottom-nav-indicator"))
+            }
+            Row(modifier = Modifier.selectableGroup().onSizeChanged { rowHeight = it.height }, verticalAlignment = Alignment.CenterVertically) {
+                bottomItems.forEachIndexed { index, item ->
+                    if (index == 2) {
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            Box(newTradeModifier.offset(y = (-10).dp).size(52.dp).clip(RoundedCornerShape(18.dp))
+                                .background(Signal).semantics { contentDescription = "New trade" }
+                                .clickable(role = Role.Button, onClick = onNewTrade), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.Add, contentDescription = null, tint = White)
+                            }
+                        }
+                    }
+                    val selected = currentRoute == item.route
+                    val tint by animateColorAsState(targetValue = if (selected) White else TextMuted, label = "navTint")
+                    Column(Modifier.weight(1f).heightIn(min = 55.dp).clip(RoundedCornerShape(20.dp))
+                        .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(item.route) }).padding(vertical = 9.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(item.icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.height(3.dp))
+                        Text(item.label, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1)
+                    }
                 }
             }
         }
-    }
-}
-
-@Composable
-fun NewTradeFab(onClick: () -> Unit, modifier: Modifier = Modifier, label: String = "New trade") {
-    ExtendedFloatingActionButton(
-        onClick = onClick,
-        modifier = modifier,
-        containerColor = Signal,
-        contentColor = White,
-        shape = RoundedCornerShape(18.dp),
-        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp),
-    ) {
-        Icon(Icons.Rounded.Add, contentDescription = null)
-        Spacer(Modifier.width(8.dp))
-        Text(label, style = MaterialTheme.typography.titleMedium)
     }
 }
 
