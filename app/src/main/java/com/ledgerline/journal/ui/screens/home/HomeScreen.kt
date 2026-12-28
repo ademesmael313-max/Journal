@@ -39,6 +39,9 @@ import java.time.format.FormatStyle
 @Composable
 fun HomeScreen(viewModel: HomeViewModel, onOpenTrade: (String) -> Unit, onNewTrade: () -> Unit, onOpenJournal: () -> Unit, onOpenAnalytics: () -> Unit, onOpenSessions: () -> Unit, onOpenRisk: () -> Unit, onOpenCharts: () -> Unit, onOpenSettings: () -> Unit, onClosed: (CloseTradeReceipt) -> Unit, tradeCardModifier: @Composable (String) -> Modifier = { Modifier }) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val discipline by viewModel.disciplineStreak.collectAsStateWithLifecycle()
+    var showDiscipline by rememberSaveable { mutableStateOf(false) }
+    if (showDiscipline && discipline != null) DisciplineDialog(discipline!!, onDismiss = { showDiscipline = false })
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle, viewModel) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -82,6 +85,7 @@ fun HomeScreen(viewModel: HomeViewModel, onOpenTrade: (String) -> Unit, onNewTra
                 TextButton(onClick = viewModel::dismissLossBreak) { Text("Dismiss") }
             }
         }
+        DisciplineCard(discipline, onClick = { showDiscipline = true })
         if (!state.loading && state.openTrades.isNotEmpty()) {
             Text("Open trades", style = MaterialTheme.typography.titleLarge)
             state.openTrades.forEach { trade ->
@@ -151,6 +155,48 @@ fun HomeScreen(viewModel: HomeViewModel, onOpenTrade: (String) -> Unit, onNewTra
         TextButton(onClick = onOpenAnalytics) { Text("Explore your insights →") }
         Spacer(Modifier.height(16.dp))
     }
+}
+
+@Composable
+private fun DisciplineCard(streak: DisciplineStreak?, onClick: () -> Unit) {
+    LedgerCard(modifier = Modifier.fillMaxWidth(), onClick = if (streak != null) onClick else null) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Discipline streak", style = MaterialTheme.typography.titleSmall)
+                Text(if (streak == null) "Calculating…" else "Current ${streak.current} · Best ${streak.best} trading days", color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
+                if (streak != null && !streak.hasChecklistHistory) Text("Add playbook rules to get started", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+            }
+            if (streak != null) Text("Details ›", color = SignalSoft, style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
+@Composable
+private fun DisciplineDialog(streak: DisciplineStreak, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Discipline streak") },
+        text = {
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("A trading day counts when every trade has a checklist and every rule is completed. Days without trades are skipped; a missing or incomplete checklist breaks the streak. Open and closed trades count by entry date in your device time zone. Profit and loss do not affect it.")
+                if (!streak.hasChecklistHistory) {
+                    Text("To start, create and save a model with rules in Playbook. Choose that model in your trade check-in and complete its checklist.", color = TextSecondary)
+                }
+                Text("Last 14 trading days", style = MaterialTheme.typography.titleSmall)
+                if (streak.recentDays.isEmpty()) Text("No trading days yet.", color = TextSecondary)
+                streak.recentDays.forEach { day ->
+                    val status = when {
+                        day.disciplined -> "All rules completed"
+                        day.missingChecklistCount > 0 && day.incompleteChecklistCount > 0 -> "Missing and incomplete checklists"
+                        day.missingChecklistCount > 0 -> "Missing checklist"
+                        else -> "Incomplete checklist"
+                    }
+                    Text("${day.date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))} · $status · ${day.tradeCount} ${if (day.tradeCount == 1) "trade" else "trades"}", style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+    )
 }
 
 @Composable
