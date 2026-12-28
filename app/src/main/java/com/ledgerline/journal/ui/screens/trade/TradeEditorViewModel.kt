@@ -91,6 +91,17 @@ data class TradeForm(
     )
 }
 
+enum class EditorStep(val label: String) { POSITION("Position"), PROCESS("Process"), REVIEW("Review") }
+
+private val editorFieldOrder = listOf("symbol", "quantity", "entryPrice", "stopLoss", "takeProfit", "fees", "entryTime", "exitPrice", "exitTime", "focusLevel", "sleepHours", "save")
+internal fun stepForField(field: String): EditorStep = when (field) {
+    "focusLevel", "sleepHours" -> EditorStep.PROCESS
+    else -> EditorStep.POSITION
+}
+internal fun firstInvalidEditorField(errors: Map<String, String>): String? = editorFieldOrder.firstOrNull { it in errors }
+internal fun hasEditorChanges(form: TradeForm, baseline: TradeForm?, tagDraft: String = ""): Boolean =
+    baseline != null && (form != baseline || tagDraft.isNotBlank())
+
 data class EditorUiState(
     val form: TradeForm = TradeForm(),
     val profile: UserProfile = UserProfile(),
@@ -99,8 +110,15 @@ data class EditorUiState(
     val errors: Map<String, String> = emptyMap(),
     val existing: Trade? = null,
     val currency: String = "USD",
+    val step: EditorStep = EditorStep.POSITION,
+    val baseline: TradeForm? = null,
+    val selectedModel: String? = null,
+    val tagDraft: String = "",
+    val focusField: String? = null,
+    val focusRequest: Int = 0,
 ) {
     val isNew: Boolean get() = existing == null
+    val hasChanges: Boolean get() = hasEditorChanges(form, baseline, tagDraft)
 }
 
 sealed interface EditorEvent {
@@ -161,9 +179,11 @@ class TradeEditorViewModel(
             val list = trades.filterNotNull().first()
             val prof = withTimeoutOrNull(900L) { profile.filterNotNull().first() } ?: effectiveProfile
             val existing = tradeId?.let { id -> list.firstOrNull { it.id == id } }
+            val initial = existing?.let(::formFromTrade) ?: if (tradeId == null) restoreCheckIn(newForm(prof)) else newForm(prof)
             _uiState.update {
                 it.copy(
-                    form = existing?.let(::formFromTrade) ?: if (tradeId == null) restoreCheckIn(newForm(prof)) else newForm(prof),
+                    form = initial,
+                    baseline = initial,
                     profile = prof,
                     existing = existing,
                     loading = false,
@@ -184,6 +204,11 @@ class TradeEditorViewModel(
         _uiState.update { it.copy(form = transform(it.form), errors = emptyMap()) }
         saveCheckIn(_uiState.value.form)
     }
+
+    fun setStep(step: EditorStep) { _uiState.update { it.copy(step = step, focusField = null) } }
+    fun selectModel(name: String?) { _uiState.update { it.copy(selectedModel = name) } }
+    fun setTagDraft(text: String) { _uiState.update { it.copy(tagDraft = text) } }
+    fun addDraftTag() { val text = _uiState.value.tagDraft; addTag(text); _uiState.update { it.copy(tagDraft = "") } }
 
     fun setSide(side: Side) = update { it.copy(side = side) }
 
@@ -227,11 +252,13 @@ class TradeEditorViewModel(
     /* --------------------------------- saving --------------------------------- */
 
     fun save() {
+        if (_uiState.value.saving) return
+        if (_uiState.value.tagDraft.isNotBlank()) addDraftTag()
         val state = _uiState.value
-        if (state.saving) return
-        val errors = validate(state.form)
+        val errors = validateTradeForm(state.form, state.existing)
         if (errors.isNotEmpty()) {
-            _uiState.update { it.copy(errors = errors) }
+            val field = firstInvalidEditorField(errors)
+            _uiState.update { it.copy(errors = errors, step = field?.let(::stepForField) ?: it.step, focusField = field, focusRequest = it.focusRequest + 1) }
             return
         }
         _uiState.update { it.copy(saving = true) }
@@ -256,44 +283,6 @@ class TradeEditorViewModel(
                 onSuccess = { _events.send(EditorEvent.Deleted) },
                 onFailure = { e -> _events.send(EditorEvent.Error(e.message ?: "Could not delete the trade")) },
             )
-        }
-    }
-
-    private fun validate(form: TradeForm): Map<String, String> = buildMap {
-        val original = _uiState.value.existing
-        if (original?.brokerNetPnl != null && (form.symbol.trim().uppercase() != original.symbol.trim().uppercase() || form.side != original.side || form.qty != original.quantity || form.entry != original.entryPrice || form.exit != original.exitPrice || form.fee != original.fees || form.entryTime != original.entryTime || form.exitTime != original.exitTime)) {
-            put("save", "Broker-reported trades cannot have execution details changed. You can edit journal notes and tags.")
-        }
-        if (form.focusLevel.isNotBlank() && form.focusLevel.toIntOrNull()?.let { it in 1..10 } != true) put("focusLevel", "Enter a whole number from 1 to 10")
-        if (form.sleepHours.isNotBlank() && form.sleepHours.toDoubleOrNull()?.let { it.isFinite() && it in 0.0..24.0 } != true) put("sleepHours", "Enter hours between 0 and 24")
-        if (form.symbol.isBlank()) put("symbol", "Add the instrument you traded")
-        val entry = form.entry
-        if (entry == null || !entry.isFinite() || entry <= 0.0) put("entryPrice", "Entry price must be above zero")
-        if (!form.hasQuantity || form.qty?.isFinite() != true) put("quantity", "Quantity must be above zero")
-        if (form.entryTime <= 0L) put("entryTime", "Pick an entry time")
-        if (form.isClosed) {
-            val exit = form.exitPrice.toDoubleOrNull()
-            if (exit == null || !exit.isFinite() || exit <= 0.0) put("exitPrice", "Add an exit price, or keep the trade open")
-            if (form.exitTime == null) put("exitTime", "Pick an exit time")
-        }
-        if (form.fees.isNotBlank() && (form.fees.toDoubleOrNull()?.let { it.isFinite() && it >= 0 } != true)) put("fees", "Fees must be a non-negative number")
-        if (form.stopLoss.isNotBlank() && (form.stop?.let { it.isFinite() && it > 0 } != true)) put("stopLoss", "Stop must be above zero")
-        if (form.takeProfit.isNotBlank() && (form.target?.let { it.isFinite() && it > 0 } != true)) put("takeProfit", "Target must be above zero")
-        if (form.isClosed && form.exitTime != null && form.exitTime < form.entryTime) put("exitTime", "Exit cannot be before entry")
-        val stop = form.stop
-        if (stop != null && entry != null && entry > 0.0) {
-            val wrongSide = if (form.side.isLong) stop >= entry else stop <= entry
-            if (wrongSide) {
-                put(
-                    "stopLoss",
-                    if (form.side.isLong) "A long's stop sits below entry" else "A short's stop sits above entry",
-                )
-            }
-        }
-        val target = form.target
-        if (target != null && entry != null && entry > 0.0) {
-            val wrongSide = if (form.side.isLong) target <= entry else target >= entry
-            if (wrongSide) put("takeProfit", "Target is on the wrong side of entry")
         }
     }
 
@@ -393,3 +382,40 @@ class TradeEditorViewModel(
     private fun qtyText(value: Double?): String =
         if (value == null || value == 0.0) "" else java.math.BigDecimal.valueOf(value).stripTrailingZeros().toPlainString()
 }
+
+internal fun validateTradeForm(form: TradeForm, original: Trade?): Map<String, String> = buildMap {
+        if (original?.brokerNetPnl != null && (form.symbol.trim().uppercase() != original.symbol.trim().uppercase() || form.side != original.side || form.qty != original.quantity || form.entry != original.entryPrice || form.exit != original.exitPrice || form.fee != original.fees || form.entryTime != original.entryTime || form.exitTime != original.exitTime)) {
+            put("save", "Broker-reported trades cannot have execution details changed. You can edit journal notes and tags.")
+        }
+        if (form.focusLevel.isNotBlank() && form.focusLevel.toIntOrNull()?.let { it in 1..10 } != true) put("focusLevel", "Enter a whole number from 1 to 10")
+        if (form.sleepHours.isNotBlank() && form.sleepHours.toDoubleOrNull()?.let { it.isFinite() && it in 0.0..24.0 } != true) put("sleepHours", "Enter hours between 0 and 24")
+        if (form.symbol.isBlank()) put("symbol", "Add the instrument you traded")
+        val entry = form.entry
+        if (entry == null || !entry.isFinite() || entry <= 0.0) put("entryPrice", "Entry price must be above zero")
+        if (!form.hasQuantity || form.qty?.isFinite() != true) put("quantity", "Quantity must be above zero")
+        if (form.entryTime <= 0L) put("entryTime", "Pick an entry time")
+        if (form.isClosed) {
+            val exit = form.exitPrice.toDoubleOrNull()
+            if (exit == null || !exit.isFinite() || exit <= 0.0) put("exitPrice", "Add an exit price, or keep the trade open")
+            if (form.exitTime == null) put("exitTime", "Pick an exit time")
+        }
+        if (form.fees.isNotBlank() && (form.fees.toDoubleOrNull()?.let { it.isFinite() && it >= 0 } != true)) put("fees", "Fees must be a non-negative number")
+        if (form.stopLoss.isNotBlank() && (form.stop?.let { it.isFinite() && it > 0 } != true)) put("stopLoss", "Stop must be above zero")
+        if (form.takeProfit.isNotBlank() && (form.target?.let { it.isFinite() && it > 0 } != true)) put("takeProfit", "Target must be above zero")
+        if (form.isClosed && form.exitTime != null && form.exitTime < form.entryTime) put("exitTime", "Exit cannot be before entry")
+        val stop = form.stop
+        if (stop != null && entry != null && entry > 0.0) {
+            val wrongSide = if (form.side.isLong) stop >= entry else stop <= entry
+            if (wrongSide) {
+                put(
+                    "stopLoss",
+                    if (form.side.isLong) "A long's stop sits below entry" else "A short's stop sits above entry",
+                )
+            }
+        }
+        val target = form.target
+        if (target != null && entry != null && entry > 0.0) {
+            val wrongSide = if (form.side.isLong) target <= entry else target >= entry
+            if (wrongSide) put("takeProfit", "Target is on the wrong side of entry")
+        }
+    }

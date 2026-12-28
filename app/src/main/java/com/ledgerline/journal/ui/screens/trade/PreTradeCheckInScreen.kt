@@ -1,5 +1,6 @@
 package com.ledgerline.journal.ui.screens.trade
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -27,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ledgerline.journal.data.model.Emotion
 import com.ledgerline.journal.domain.CheckInWarning
 import com.ledgerline.journal.domain.preTradeWarnings
+import com.ledgerline.journal.ui.components.ConfirmDialog
 import com.ledgerline.journal.ui.components.LedgerCard
 import com.ledgerline.journal.ui.components.LedgerTopBar
 import com.ledgerline.journal.ui.components.LedgerTextField
@@ -42,13 +47,17 @@ fun PreTradeCheckInScreen(viewModel: TradeEditorViewModel, onBack: () -> Unit, m
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val step by viewModel.checkInStep.collectAsStateWithLifecycle()
     val form = state.form
+    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+    fun goBack() { if (state.hasChanges) confirmDiscard = true else onBack() }
+    BackHandler(enabled = state.hasChanges) { goBack() }
+    if (confirmDiscard) ConfirmDialog("Discard changes?", "Your unsaved trade changes will be lost.", "Discard", { confirmDiscard = false; onBack() }, { confirmDiscard = false }, destructive = true)
     val warnings = preTradeWarnings(form.emotion, form.focusLevel.toIntOrNull(), form.sleepHours.toDoubleOrNull(), form.checklistRules, form.checklistCompleted)
 
     Column(
         modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        LedgerTopBar("Trade check-in", onBack = onBack)
+        LedgerTopBar("Trade check-in", onBack = ::goBack)
         Text("A moment to reflect", style = MaterialTheme.typography.headlineMedium)
         Text("Before a trade or while logging one, note anything useful. Every answer is optional.", color = TextSecondary)
         if (state.loading) {
