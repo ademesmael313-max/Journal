@@ -13,6 +13,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ledgerline.journal.domain.Bucket
+import com.ledgerline.journal.domain.PlanComparison
+import com.ledgerline.journal.domain.PlanGroup
+import com.ledgerline.journal.domain.PLAN_COMPARISON_MIN_TRADES
 import com.ledgerline.journal.ui.components.*
 import com.ledgerline.journal.ui.theme.*
 import com.ledgerline.journal.util.Format
@@ -148,6 +151,7 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel, onOpenJournal: () -> Unit) {
                 bucketSection("Timeframe", stats.byTimeframe, state.currency, hidden)
             }
             InsightsTab.BEHAVIOR -> {
+                item { PlanComparisonCard(state.planComparison, state.loading, state.currency, hidden) }
                 if (stats.byMistake.isNotEmpty()) {
                     item { SectionTitle("Net results on tagged trades", "Net results by tag; trades may have multiple tags. Tags do not establish causation.") }
                     items(stats.byMistake, key = { "tag-${it.key}" }) { bucket -> BucketRow(bucket, state.currency, hidden) }
@@ -204,4 +208,46 @@ private fun BucketRow(bucket: Bucket, currency: String, hidden: Boolean) {
     LedgerCard {
         InfoRow("${bucket.label} · ${bucket.trades} closed trades", if (hidden) "••••" else Format.moneySigned(bucket.pnl, currency), valueColor = if (hidden) TextSecondary else pnlColor(bucket.pnl))
     }
+}
+
+@Composable
+private fun PlanComparisonCard(comparison: PlanComparison, loading: Boolean, currency: String, hidden: Boolean) {
+    LedgerCard {
+        Text("Checklist and results", style = MaterialTheme.typography.titleLarge)
+        Text("Closed trades only · a plan is followed when every checklist rule is checked.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+        if (loading) {
+            Text("Loading results…", color = TextSecondary)
+            return@LedgerCard
+        }
+        Spacer(Modifier.height(8.dp))
+        InfoRow("Followed checklist", "${comparison.followed.tradeCount} trades")
+        InfoRow("Broke checklist", "${comparison.broke.tradeCount} trades")
+        InfoRow("No checklist · excluded", "${comparison.noChecklist} trades")
+        if (!comparison.hasEnoughData) {
+            Text("Not enough data to compare yet. Each group needs at least $PLAN_COMPARISON_MIN_TRADES closed trades.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+        } else {
+            PlanGroupResults("Followed checklist", comparison.followed, currency, hidden)
+            PlanGroupResults("Broke checklist", comparison.broke, currency, hidden)
+        }
+        Spacer(Modifier.height(8.dp))
+        Text("Differences are observations, not proof that following the plan caused the results.", color = TextMuted, style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.height(8.dp))
+        Text("Most often left unchecked", style = MaterialTheme.typography.titleMedium)
+        Text("Same rule text is combined across models; each rule counts once per trade.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+        if (comparison.uncheckedRules.isEmpty()) {
+            Text("No unchecked rules on closed trades yet.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+        } else {
+            comparison.uncheckedRules.forEach { rule -> InfoRow(rule.rule, "${rule.count} trades") }
+        }
+    }
+}
+
+@Composable
+private fun PlanGroupResults(label: String, group: PlanGroup, currency: String, hidden: Boolean) {
+    Spacer(Modifier.height(8.dp))
+    Text(label, style = MaterialTheme.typography.titleMedium)
+    InfoRow("Win rate", Format.percent(group.winRate * 100.0))
+    InfoRow("Average R · ${group.rCount} trades", Format.r(group.avgR))
+    InfoRow("Average P&L", if (hidden) "••••" else group.avgPnl?.let { Format.moneySigned(it, currency) } ?: "—")
+    InfoRow("Net P&L", if (hidden) "••••" else Format.moneySigned(group.netPnl, currency))
 }

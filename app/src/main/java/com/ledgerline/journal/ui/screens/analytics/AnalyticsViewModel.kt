@@ -18,6 +18,8 @@ import com.ledgerline.journal.data.repo.TradeRepository
 import com.ledgerline.journal.domain.JournalStats
 import com.ledgerline.journal.domain.HourPerformance
 import com.ledgerline.journal.domain.MistakeLoss
+import com.ledgerline.journal.domain.PlanComparison
+import com.ledgerline.journal.domain.comparePlanResults
 import com.ledgerline.journal.domain.performanceByEntryHour
 import com.ledgerline.journal.domain.lossByMistake
 import com.ledgerline.journal.ui.screens.JournalViewModel
@@ -31,6 +33,7 @@ data class AnalyticsUiState(
     val stats: JournalStats = JournalStats(),
     val hours: List<HourPerformance> = emptyList(),
     val mistakeLosses: List<MistakeLoss> = emptyList(),
+    val planComparison: PlanComparison = PlanComparison(),
     val profile: UserProfile = UserProfile(),
     val currency: String = "USD",
 ) {
@@ -90,6 +93,7 @@ class AnalyticsViewModel(
             stats = statsFor(safeList, prof),
             hours = performanceByEntryHour(safeList, java.time.ZoneId.systemDefault()),
             mistakeLosses = lossByMistake(safeList),
+            planComparison = comparePlanResults(safeList),
             profile = prof,
             currency = prof.currency,
         )
