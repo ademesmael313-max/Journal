@@ -9,6 +9,10 @@ object Routes {
     const val JOURNAL = "journal"
     const val ANALYTICS = "analytics"
     const val SETTINGS = "settings"
+    const val SETTINGS_ACCOUNT = "settings/account"
+    const val SETTINGS_RISK = "settings/risk"
+    const val SETTINGS_DATA = "settings/data"
+    const val SETTINGS_INTEGRATIONS = "settings/integrations"
     const val PLAYBOOK = "playbook"
 
     const val SESSIONS = "sessions"

@@ -63,6 +63,8 @@ import com.ledgerline.journal.ui.screens.playbook.PlaybookScreen
 import com.ledgerline.journal.ui.screens.sessions.SessionTrackerScreen
 import com.ledgerline.journal.ui.screens.risk.RiskCalculatorScreen
 import com.ledgerline.journal.ui.screens.settings.SettingsScreen
+import com.ledgerline.journal.ui.screens.settings.SettingsPage
+import com.ledgerline.journal.ui.screens.settings.SettingsPageScreen
 import com.ledgerline.journal.ui.screens.settings.SettingsViewModel
 import com.ledgerline.journal.ui.screens.trade.TradeDetailScreen
 import com.ledgerline.journal.ui.screens.trade.TradeDetailViewModel
@@ -121,8 +123,11 @@ fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> 
     val showBars = currentRoute in Routes.topLevel
     val toast = remember { ToastController() }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(openReviewRequest) {
-        if (openReviewRequest > 0 && navController.currentDestination?.route != Routes.JOURNAL) navController.navigateBottom(Routes.JOURNAL)
+    // Do not bypass an editor's discard prompt or cancel a settings operation for a reminder.
+    // The pending request is handled as soon as the user leaves Settings normally.
+    LaunchedEffect(openReviewRequest, currentRoute) {
+        val inSettings = currentRoute == Routes.SETTINGS || currentRoute in SettingsPage.entries.map { it.route }
+        if (openReviewRequest > 0 && currentRoute != null && currentRoute != Routes.JOURNAL && !inSettings) navController.navigateBottom(Routes.JOURNAL)
     }
     // Kept here so a deleted trade can still be put back after the detail screen closes.
     val tradeStore = if (guest) container.localTrades else container.tradeRepository
@@ -253,9 +258,18 @@ fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> 
                 PlaybookScreen(viewModel = vm)
             }
 
-            composable(Routes.SETTINGS) {
-                val vm: SettingsViewModel = viewModel(factory = remember(container) { JournalViewModelFactory(container, guest = guest) })
-                SettingsScreen(viewModel = vm, guest = guest, onBack = { navController.popBackStack() }, onSignedOut = { if (guest) onGuestExit() else navController.popBackStack(Routes.HOME, false) })
+            composable(Routes.SETTINGS) { entry ->
+                val vm: SettingsViewModel = viewModel(viewModelStoreOwner = entry, factory = remember(container, guest) { JournalViewModelFactory(container, guest = guest) })
+                SettingsScreen(viewModel = vm, guest = guest, onBack = { navController.popBackStack() },
+                    onOpen = { page -> navController.navigate(page.route) },
+                    onSignedOut = { if (guest) onGuestExit() else navController.popBackStack(Routes.HOME, false) })
+            }
+            listOf(SettingsPage.ACCOUNT, SettingsPage.RISK, SettingsPage.DATA, SettingsPage.INTEGRATIONS).forEach { page ->
+                composable(page.route) { entry ->
+                    val parent = remember(entry) { navController.getBackStackEntry(Routes.SETTINGS) }
+                    val vm: SettingsViewModel = viewModel(viewModelStoreOwner = parent, factory = remember(container, guest) { JournalViewModelFactory(container, guest = guest) })
+                    SettingsPageScreen(page = page, viewModel = vm, guest = guest, onBack = { navController.popBackStack() })
+                }
             }
 
             composable(
