@@ -67,6 +67,15 @@ open class ProfileRepository(
         Unit
     }
 
+    /** Persist only fields owned by the specified settings page. */
+    open suspend fun saveSettingsPage(profile: UserProfile, page: SettingsProfilePage): Result<Unit> = runCatching {
+        val ref = document() ?: throw IllegalStateException("Not signed in")
+        val fields = profile.copy(updatedAt = System.currentTimeMillis()).toDocument()
+            .filterKeys { it in page.fields || it == "updatedAt" }
+        ref.set(fields, SetOptions.mergeFields(fields.keys.toList())).await()
+        Unit
+    }
+
     open suspend fun saveDailyReview(date: String, wentWell: String, improve: String): Result<Unit> = runCatching {
         val ref = document() ?: throw IllegalStateException("Not signed in")
         require(runCatching { java.time.LocalDate.parse(date) }.isSuccess) { "Invalid review date" }
@@ -109,4 +118,17 @@ open class ProfileRepository(
         const val PROFILE = "profile"
         const val MAIN = "main"
     }
+}
+
+/** Settings pages own disjoint fields; no stored profile format is changed. */
+enum class SettingsProfilePage(val fields: Set<String>) {
+    ACCOUNT(setOf("currency", "hideAmounts")),
+    RISK(setOf("startingBalance", "riskPercent", "dailyLossLimit", "propTrackerEnabled", "propCurrentBalance", "propMaxLoss", "propProfitTarget")),
+}
+
+fun mergeSettingsPage(current: UserProfile, draft: UserProfile, page: SettingsProfilePage): UserProfile = when (page) {
+    SettingsProfilePage.ACCOUNT -> current.copy(currency = draft.currency, hideAmounts = draft.hideAmounts)
+    SettingsProfilePage.RISK -> current.copy(startingBalance = draft.startingBalance, riskPercent = draft.riskPercent,
+        dailyLossLimit = draft.dailyLossLimit, propTrackerEnabled = draft.propTrackerEnabled,
+        propCurrentBalance = draft.propCurrentBalance, propMaxLoss = draft.propMaxLoss, propProfitTarget = draft.propProfitTarget)
 }

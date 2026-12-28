@@ -14,6 +14,8 @@ import com.ledgerline.journal.data.repo.AuthRepository
 import com.ledgerline.journal.data.repo.GoogleDriveSyncRepository
 import com.ledgerline.journal.data.repo.NotionSyncRepository
 import com.ledgerline.journal.data.repo.ProfileRepository
+import com.ledgerline.journal.data.repo.SettingsProfilePage
+import com.ledgerline.journal.data.repo.mergeSettingsPage
 import com.ledgerline.journal.data.repo.TradeRepository
 import com.ledgerline.journal.domain.displaySymbol
 import com.ledgerline.journal.domain.pnl
@@ -42,8 +44,13 @@ data class SettingsUiState(
     val email: String = "",
     val photoUrl: String? = null,
     val message: String? = null,
+    val messagePage: String? = null,
+    val messages: Map<String, String> = emptyMap(),
+    val busyPage: String? = null,
     val notionToken: String = "",
     val notionDatabaseId: String = "",
+    val notionDraftToken: String = "",
+    val notionDraftDatabaseId: String = "",
     val mt5Preview: List<Trade>? = null,
     val mt5DuplicateCount: Int = 0,
 )
@@ -69,10 +76,10 @@ class SettingsViewModel(
     init {
         viewModelScope.launch {
             profile.collect { p ->
-                _uiState.update {
+                _uiState.mutate {
                     if (p == null) {
-                        it.copy(loading = false)
-                    } else if (it.dirty) {
+                        it
+                    } else if (it.dirty || it.saving) {
                         it.copy(profile = p, loading = false)
                     } else {
                         it.copy(profile = p, draft = p, loading = false, dirty = false)
@@ -81,16 +88,18 @@ class SettingsViewModel(
             }
         }
         viewModelScope.launch {
-            trades.collect { list -> _uiState.update { it.copy(tradeCount = list?.size ?: 0) } }
+            trades.collect { list -> _uiState.mutate { it.copy(tradeCount = list?.size ?: 0) } }
         }
-        _uiState.update {
+        _uiState.mutate {
             it.copy(
                 notionToken = notionSyncRepository.getToken(),
                 notionDatabaseId = notionSyncRepository.getDatabaseId(),
+                notionDraftToken = notionSyncRepository.getToken(),
+                notionDraftDatabaseId = notionSyncRepository.getDatabaseId(),
             )
         }
         authRepository?.currentUser()?.let { user ->
-            _uiState.update {
+            _uiState.mutate {
                 it.copy(
                     displayName = user.displayName.orEmpty(),
                     email = user.email.orEmpty(),
@@ -103,11 +112,11 @@ class SettingsViewModel(
     /* ------------------------------ profile editing ------------------------------ */
 
     fun updateProfile(transform: (UserProfile) -> UserProfile) {
-        _uiState.update { it.copy(draft = transform(it.draft), dirty = true) }
+        _uiState.mutate { state -> val draft = transform(state.draft); state.copy(draft = draft, dirty = draft != state.profile) }
     }
 
     fun discardChanges() {
-        _uiState.update { it.copy(draft = it.profile, dirty = false) }
+        _uiState.mutate { it.copy(draft = it.profile, dirty = false) }
     }
 
     fun addStrategy(name: String) {
@@ -126,19 +135,22 @@ class SettingsViewModel(
 
     fun removeSetup(name: String) = updateProfile { it.copy(setups = it.setups - name) }
 
-    fun saveProfile() {
-        val draft = _uiState.value.draft
-        _uiState.update { it.copy(saving = true) }
+    fun saveProfile(page: SettingsProfilePage) {
+        val state = _uiState.value
+        if (state.saving || state.loading || state.busyLabel != null) return
+        val draft = state.draft
+        val pageName = page.name
+        _uiState.mutate { it.copy(saving = true, messagePage = pageName, message = null) }
         viewModelScope.launch {
-            profileRepository.saveSettings(draft).fold(
+            profileRepository.saveSettingsPage(draft, page).fold(
                 onSuccess = {
-                    _uiState.update { it.copy(saving = false, dirty = false, message = "Settings saved") }
-                },
-                onFailure = { e ->
-                    _uiState.update {
-                        it.copy(saving = false, message = e.message ?: "Could not save settings")
+                    _uiState.mutate { current ->
+                        val merged = mergeSettingsPage(current.profile, draft, page)
+                        val draftNow = mergeSettingsPage(merged, current.draft, page)
+                        current.copy(profile = merged, draft = draftNow, saving = false, dirty = draftNow != merged, message = "Settings saved", messagePage = pageName)
                     }
                 },
+                onFailure = { e -> _uiState.mutate { it.copy(saving = false, message = e.message ?: "Could not save settings", messagePage = pageName) } },
             )
         }
     }
@@ -146,32 +158,34 @@ class SettingsViewModel(
     /* --------------------------------- actions --------------------------------- */
 
     fun addDemoTrades() {
-        if (_uiState.value.busyLabel != null) return
+        if (_uiState.value.busyLabel != null || _uiState.value.saving) return
+        _uiState.mutate { it.copy(messagePage = "DATA", busyPage = "DATA", message = null) }
         val p = _uiState.value.profile
-        _uiState.update { it.copy(busyLabel = "Adding demo trades…") }
+        _uiState.mutate { it.copy(busyLabel = "Adding demo trades…") }
         viewModelScope.launch {
             tradeRepository.insertAll(DemoTrades.build(accountSize = p.startingBalance, riskPercent = p.riskPercent))
                 .fold(
                     onSuccess = { count ->
-                        _uiState.update { it.copy(busyLabel = null, message = "Added $count demo trades") }
+                        _uiState.mutate { it.copy(busyLabel = null, message = "Added $count demo trades") }
                     },
                     onFailure = { e ->
-                        _uiState.update { it.copy(busyLabel = null, message = e.message ?: "Could not add demo trades") }
+                        _uiState.mutate { it.copy(busyLabel = null, message = e.message ?: "Could not add demo trades") }
                     },
                 )
         }
     }
 
     fun deleteAllTrades() {
-        if (_uiState.value.busyLabel != null) return
-        _uiState.update { it.copy(busyLabel = "Deleting journal…") }
+        if (_uiState.value.busyLabel != null || _uiState.value.saving) return
+        _uiState.mutate { it.copy(messagePage = "DATA", busyPage = "DATA", message = null) }
+        _uiState.mutate { it.copy(busyLabel = "Deleting journal…") }
         viewModelScope.launch {
             tradeRepository.deleteAll().fold(
                 onSuccess = { count ->
-                    _uiState.update { it.copy(busyLabel = null, message = "Deleted $count trades") }
+                    _uiState.mutate { it.copy(busyLabel = null, message = "Deleted $count trades") }
                 },
                 onFailure = { e ->
-                    _uiState.update { it.copy(busyLabel = null, message = e.message ?: "Could not delete trades") }
+                    _uiState.mutate { it.copy(busyLabel = null, message = e.message ?: "Could not delete trades") }
                 },
             )
         }
@@ -181,8 +195,8 @@ class SettingsViewModel(
         viewModelScope.launch { authRepository?.signOut(); onDone() }
     }
 
-    fun dismissMessage() {
-        _uiState.update { it.copy(message = null) }
+    fun dismissMessage(page: String) {
+        _uiState.mutate { it.copy(messages = it.messages - page, message = if (it.messagePage == page) null else it.message, messagePage = if (it.messagePage == page) null else it.messagePage) }
     }
 
     /** Whole journal as CSV — handed to the Android share sheet. */
@@ -234,9 +248,10 @@ class SettingsViewModel(
     }
 
     fun previewMt5(context: Context, uri: Uri, account: String, timeZone: String) {
-        if (_uiState.value.busyLabel != null) return
-        if (trades.value == null) { _uiState.update { it.copy(message = "Journal is still loading.") }; return }
-        _uiState.update { it.copy(busyLabel = "Reading MT5 CSV…", mt5Preview = null) }
+        if (_uiState.value.busyLabel != null || _uiState.value.saving) return
+        _uiState.mutate { it.copy(messagePage = "DATA", busyPage = "DATA", message = null) }
+        if (trades.value == null) { _uiState.mutate { it.copy(message = "Journal is still loading.") }; return }
+        _uiState.mutate { it.copy(busyLabel = "Reading MT5 CSV…", mt5Preview = null) }
         viewModelScope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
@@ -259,19 +274,21 @@ class SettingsViewModel(
             }
             result.fold(onSuccess = { rows ->
                 val existing = trades.value.orEmpty().map { it.id }.toSet()
-                _uiState.update { it.copy(busyLabel = null, mt5Preview = rows.filterNot { row -> row.id in existing }, mt5DuplicateCount = rows.count { row -> row.id in existing }) }
+                _uiState.mutate { it.copy(busyLabel = null, mt5Preview = rows.filterNot { row -> row.id in existing }, mt5DuplicateCount = rows.count { row -> row.id in existing }) }
             }, onFailure = { error ->
-                _uiState.update { it.copy(busyLabel = null, message = error.message ?: "Could not read MT5 CSV") }
+                _uiState.mutate { it.copy(busyLabel = null, message = error.message ?: "Could not read MT5 CSV") }
             })
         }
     }
 
-    fun cancelMt5Preview() { _uiState.update { it.copy(mt5Preview = null) } }
+    fun cancelMt5Preview() { _uiState.mutate { it.copy(mt5Preview = null) } }
 
     fun importMt5() {
+        if (_uiState.value.busyLabel != null || _uiState.value.saving) return
+        _uiState.mutate { it.copy(messagePage = "DATA", busyPage = "DATA", message = null) }
         val rows = _uiState.value.mt5Preview ?: return
-        if (_uiState.value.busyLabel != null) return
-        _uiState.update { it.copy(busyLabel = "Importing positions…", mt5Preview = null) }
+        if (_uiState.value.busyLabel != null || _uiState.value.saving) return
+        _uiState.mutate { it.copy(busyLabel = "Importing positions…", mt5Preview = null) }
         viewModelScope.launch {
             var imported = 0
             val outcome = runCatching {
@@ -280,19 +297,20 @@ class SettingsViewModel(
                     if (trade.id !in existing) { tradeRepository.save(trade).getOrThrow(); imported++ }
                 }
             }
-            _uiState.update { it.copy(busyLabel = null, message = outcome.fold({ "Imported $imported MT5 positions." }, { e -> "Import stopped after $imported positions: ${e.message ?: "unknown error"}" })) }
+            _uiState.mutate { it.copy(busyLabel = null, message = outcome.fold({ "Imported $imported MT5 positions." }, { e -> "Import stopped after $imported positions: ${e.message ?: "unknown error"}" })) }
         }
     }
 
     fun exportBackup(context: Context, uri: Uri) {
-        if (_uiState.value.busyLabel != null) return
+        if (_uiState.value.busyLabel != null || _uiState.value.saving) return
+        _uiState.mutate { it.copy(messagePage = "DATA", busyPage = "DATA", message = null) }
         val snapshot = trades.value
         if (snapshot == null || _uiState.value.loading) {
-            _uiState.update { it.copy(message = "Journal is still loading; try again.") }
+            _uiState.mutate { it.copy(message = "Journal is still loading; try again.") }
             return
         }
         val currentProfile = _uiState.value.profile
-        _uiState.update { it.copy(busyLabel = "Exporting backup…") }
+        _uiState.mutate { it.copy(busyLabel = "Exporting backup…") }
         viewModelScope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
@@ -301,19 +319,20 @@ class SettingsViewModel(
                     stream.bufferedWriter(Charsets.UTF_8).use { it.write(text) }
                 }
             }
-            _uiState.update { it.copy(busyLabel = null, message = result.fold({ "Backup exported (${snapshot.size} trades). Screenshots are not included." }, { e -> e.message ?: "Export failed" })) }
+            _uiState.mutate { it.copy(busyLabel = null, message = result.fold({ "Backup exported (${snapshot.size} trades). Screenshots are not included." }, { e -> e.message ?: "Export failed" })) }
         }
     }
 
     fun importBackup(context: Context, uri: Uri) {
-        if (_uiState.value.busyLabel != null) return
+        if (_uiState.value.busyLabel != null || _uiState.value.saving) return
+        _uiState.mutate { it.copy(messagePage = "DATA", busyPage = "DATA", message = null) }
         val currentTrades = trades.value
         if (currentTrades == null || _uiState.value.loading) {
-            _uiState.update { it.copy(message = "Journal is still loading; try again.") }
+            _uiState.mutate { it.copy(message = "Journal is still loading; try again.") }
             return
         }
         val screenshots = currentTrades.associate { it.id to it.screenshotUri }
-        _uiState.update { it.copy(busyLabel = "Restoring backup…") }
+        _uiState.mutate { it.copy(busyLabel = "Restoring backup…") }
         viewModelScope.launch {
             var restored = 0
             val result = runCatching {
@@ -340,34 +359,36 @@ class SettingsViewModel(
                 val current = _uiState.value.profile
                 profileRepository.save(restoredProfile(backup.profile, current)).getOrThrow()
             }
-            _uiState.update { it.copy(busyLabel = null, message = result.fold({ "Restored $restored trades and settings." }, { e -> "Restore stopped after $restored trades: ${e.message ?: "unknown error"}" })) }
+            _uiState.mutate { it.copy(busyLabel = null, message = result.fold({ "Restored $restored trades and settings." }, { e -> "Restore stopped after $restored trades: ${e.message ?: "unknown error"}" })) }
         }
     }
 
     fun backupToGoogleDrive(email: String) {
-        if (_uiState.value.busyLabel != null) return
+        if (_uiState.value.busyLabel != null || _uiState.value.saving) return
+        _uiState.mutate { it.copy(messagePage = "DATA", busyPage = "DATA", message = null) }
         val snapshot = trades.value
         if (snapshot == null || _uiState.value.loading) {
-            _uiState.update { it.copy(message = "Journal is still loading; try again.") }
+            _uiState.mutate { it.copy(message = "Journal is still loading; try again.") }
             return
         }
         val currentProfile = _uiState.value.profile
-        _uiState.update { it.copy(busyLabel = "Backing up to Google Drive…") }
+        _uiState.mutate { it.copy(busyLabel = "Backing up to Google Drive…") }
         viewModelScope.launch {
             val result = driveSyncRepository.backupToDrive(currentProfile, snapshot, email)
-            _uiState.update { it.copy(busyLabel = null, message = result.fold({ "$it Screenshots are not included." }, { e -> e.message ?: "Google Drive backup failed" })) }
+            _uiState.mutate { it.copy(busyLabel = null, message = result.fold({ "$it Screenshots are not included." }, { e -> e.message ?: "Google Drive backup failed" })) }
         }
     }
 
     fun restoreFromGoogleDrive(email: String) {
-        if (_uiState.value.busyLabel != null) return
+        if (_uiState.value.busyLabel != null || _uiState.value.saving) return
+        _uiState.mutate { it.copy(messagePage = "DATA", busyPage = "DATA", message = null) }
         val currentTrades = trades.value
         if (currentTrades == null || _uiState.value.loading) {
-            _uiState.update { it.copy(message = "Journal is still loading; try again.") }
+            _uiState.mutate { it.copy(message = "Journal is still loading; try again.") }
             return
         }
         val screenshots = currentTrades.associate { it.id to it.screenshotUri }
-        _uiState.update { it.copy(busyLabel = "Restoring from Google Drive…") }
+        _uiState.mutate { it.copy(busyLabel = "Restoring from Google Drive…") }
         viewModelScope.launch {
             var restored = 0
             val result = runCatching {
@@ -379,33 +400,51 @@ class SettingsViewModel(
                 val current = _uiState.value.profile
                 profileRepository.save(restoredProfile(backup.profile, current)).getOrThrow()
             }
-            _uiState.update { it.copy(busyLabel = null, message = result.fold({ "Restored $restored trades and settings." }, { e -> "Restore stopped after $restored trades: ${e.message ?: "unknown error"}" })) }
+            _uiState.mutate { it.copy(busyLabel = null, message = result.fold({ "Restored $restored trades and settings." }, { e -> "Restore stopped after $restored trades: ${e.message ?: "unknown error"}" })) }
         }
     }
 
+    fun editNotionToken(value: String) { _uiState.mutate { it.copy(notionDraftToken = value) } }
+    fun editNotionDatabaseId(value: String) { _uiState.mutate { it.copy(notionDraftDatabaseId = value) } }
+    fun discardNotionChanges() { _uiState.mutate { it.copy(notionDraftToken = it.notionToken, notionDraftDatabaseId = it.notionDatabaseId) } }
+
     fun updateNotionConfig(token: String, databaseId: String) {
+        if (_uiState.value.busyLabel != null || _uiState.value.saving) return
+        _uiState.mutate { it.copy(messagePage = "INTEGRATIONS", busyPage = "INTEGRATIONS", message = null) }
         notionSyncRepository.saveConfig(token, databaseId)
-        _uiState.update {
+        _uiState.mutate {
             it.copy(
                 notionToken = token.trim(),
                 notionDatabaseId = databaseId.trim(),
+                notionDraftToken = token.trim(),
+                notionDraftDatabaseId = databaseId.trim(),
                 message = "Notion settings saved",
             )
         }
     }
 
     fun syncToNotion() {
+        if (_uiState.value.busyLabel != null || _uiState.value.saving) return
+        _uiState.mutate { it.copy(messagePage = "INTEGRATIONS", busyPage = "INTEGRATIONS", message = null, busyLabel = "Syncing trades to Notion…") }
         viewModelScope.launch {
-            _uiState.update { it.copy(busyLabel = "Syncing trades to Notion…") }
             val currentTrades = trades.value.orEmpty()
             notionSyncRepository.syncTrades(currentTrades).fold(
                 onSuccess = { msg ->
-                    _uiState.update { it.copy(busyLabel = null, message = msg) }
+                    _uiState.mutate { it.copy(busyLabel = null, message = msg) }
                 },
                 onFailure = { e ->
-                    _uiState.update { it.copy(busyLabel = null, message = e.message ?: "Notion sync failed") }
+                    _uiState.mutate { it.copy(busyLabel = null, message = e.message ?: "Notion sync failed") }
                 },
             )
         }
+    }
+}
+
+private inline fun MutableStateFlow<SettingsUiState>.mutate(crossinline transform: (SettingsUiState) -> SettingsUiState) {
+    update { old ->
+        val next = transform(old)
+        val page = next.messagePage
+        val message = next.message
+        if (page != null && message != null) next.copy(messages = next.messages + (page to message)) else next
     }
 }

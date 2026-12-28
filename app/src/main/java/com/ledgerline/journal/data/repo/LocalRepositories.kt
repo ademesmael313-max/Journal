@@ -53,6 +53,8 @@ class LocalProfileRepository(context: Context) : ProfileRepository(null, { null 
         return save(profile.copy(playbook = current.playbook, dailyWentWell = current.dailyWentWell, dailyImprove = current.dailyImprove,
             uid = current.uid, email = current.email, displayName = current.displayName, photoUrl = current.photoUrl, createdAt = current.createdAt))
     }
+    override suspend fun saveSettingsPage(profile: UserProfile, page: SettingsProfilePage): Result<Unit> =
+        save(mergeSettingsPage(state.value, profile, page))
     override suspend fun saveDailyReview(date: String, wentWell: String, improve: String): Result<Unit> {
         if (runCatching { java.time.LocalDate.parse(date) }.isFailure) return Result.failure(IllegalArgumentException("Invalid review date"))
         return save(state.value.copy(dailyWentWell = state.value.dailyWentWell + (date to wentWell), dailyImprove = state.value.dailyImprove + (date to improve)))
