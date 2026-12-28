@@ -45,6 +45,13 @@ open class ProfileRepository(
         Unit
     }
 
+    /** Update privacy without writing a stale copy of other profile fields. */
+    open suspend fun saveHideAmounts(hidden: Boolean): Result<Unit> = runCatching {
+        val ref = document() ?: throw IllegalStateException("Not signed in")
+        ref.set(mapOf("hideAmounts" to hidden), SetOptions.mergeFields("hideAmounts")).await()
+        Unit
+    }
+
     /** Update only the playbook field, without replacing unrelated profile changes. */
     open suspend fun savePlaybook(playbook: Map<String, String>): Result<Unit> = runCatching {
         val ref = document() ?: throw IllegalStateException("Not signed in")

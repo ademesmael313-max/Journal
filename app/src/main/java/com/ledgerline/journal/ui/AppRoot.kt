@@ -195,6 +195,18 @@ fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> 
                     onOpenRisk = { navController.navigate(Routes.RISK) },
                     onOpenCharts = { navController.navigate(Routes.CHARTS) },
                     onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                    onClosed = { receipt ->
+                        toast.show("Trade closed", "Undo") {
+                            scope.launch {
+                                val repository = tradeStore
+                                if (repository == null) toast.show("Could not undo: journal unavailable")
+                                else CloseTradeOperations(repository).undo(receipt).fold(
+                                    onSuccess = { toast.show("Trade reopened") },
+                                    onFailure = { toast.show(it.message ?: "Could not undo trade closure") },
+                                )
+                            }
+                        }
+                    },
                 )
             }
 
