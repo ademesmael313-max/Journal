@@ -143,6 +143,7 @@ private fun RiskPage(state: SettingsUiState, vm: SettingsViewModel, onBack: () -
         NumberField(risk, { v -> risk = v; v.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 && it <= 100 }?.let { n -> vm.updateProfile { it.copy(riskPercent = n) } } }, "Risk per trade (%)")
         NumberField(daily, { v -> daily = v; v.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 }?.let { n -> vm.updateProfile { it.copy(dailyLossLimit = n) } } }, "Daily net loss warning", supportingText = "Account currency · enter 0 to turn off")
         Text("Risk per trade is also your calculator warning threshold. These are personal alerts, not broker limits.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+        LossBreakSettings()
         Text("Prop-firm tracker", style = MaterialTheme.typography.titleLarge)
         Text("A manual, fixed-balance estimate using starting balance. Update the current balance yourself. It does not connect to your firm or include floating P&L, daily or trailing drawdown rules.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
         SwitchRow("Show prop tracker on dashboard", state.draft.propTrackerEnabled, { enabled -> vm.updateProfile { it.copy(propTrackerEnabled = enabled) } })

@@ -1,6 +1,7 @@
 package com.ledgerline.journal.ui.screens.home
 
 import androidx.lifecycle.viewModelScope
+import com.ledgerline.journal.breaks.LossBreakPreferences
 import com.ledgerline.journal.data.model.Trade
 import com.ledgerline.journal.data.model.UserProfile
 import com.ledgerline.journal.data.repo.ProfileRepository
@@ -12,7 +13,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
@@ -64,6 +64,7 @@ data class HomeUiState(
     val averageLossMagnitude: Double = 0.0,
     val mistakeFractions: List<Float> = emptyList(),
     val date: LocalDate = LocalDate.now(),
+    val lossBreak: LossBreak? = null,
     val initials: String = "",
     val prop: PropProgress? = null,
     val propTargetProgress: Float = 0f,
@@ -72,7 +73,7 @@ data class HomeUiState(
     val hideAmounts: Boolean = false,
 ) { companion object { val Empty = HomeUiState() } }
 
-class HomeViewModel(tradeRepository: TradeRepository, profileRepository: ProfileRepository) : JournalViewModel(tradeRepository, profileRepository) {
+class HomeViewModel(tradeRepository: TradeRepository, profileRepository: ProfileRepository, private val breakPreferences: LossBreakPreferences, private val breakOwner: String) : JournalViewModel(tradeRepository, profileRepository) {
     private val period = MutableStateFlow(DashboardPeriod.ALL)
     private val clock = MutableStateFlow(Instant.now())
     private val privacyOverride = MutableStateFlow<Boolean?>(null)
@@ -86,7 +87,18 @@ class HomeViewModel(tradeRepository: TradeRepository, profileRepository: Profile
     val closeEvents = _events.receiveAsFlow()
     private val _privacyError = MutableStateFlow<String?>(null)
     val privacyError = _privacyError.asStateFlow()
-    init { viewModelScope.launch { while (true) { delay(30_000); clock.value = Instant.now() } } }
+    // Refreshed by the visible screen; no background timer is started by this ViewModel.
+    fun refreshClock() { clock.value = Instant.now() }
+    fun dismissLossBreak() {
+        val now = Instant.now()
+        val zone = ZoneId.systemDefault()
+        val current = trades.value ?: return
+        if (calculateLossBreak(current, breakPreferences.settings(), breakPreferences.dismissedIds(breakOwner, now.atZone(zone).toLocalDate()), now, zone) == null) return
+        if (!breakPreferences.dismiss(breakOwner, now.atZone(zone).toLocalDate(), closedTradeIdsOnDate(current, now, zone))) {
+            _privacyError.value = "Could not dismiss the break on this device."
+        }
+        clock.value = now
+    }
     fun setPeriod(value: DashboardPeriod) { period.value = value }
     fun dismissPrivacyError() { _privacyError.value = null }
     fun setHidden(hidden: Boolean) {
@@ -123,7 +135,8 @@ class HomeViewModel(tradeRepository: TradeRepository, profileRepository: Profile
         }
     }
 
-    val uiState: StateFlow<HomeUiState> = combine(trades, profile, period, clock, privacyOverride) { list, p, selected, now, privacy ->
+    private val visibleClock = combine(clock, breakPreferences.changes) { now, _ -> now }
+    val uiState: StateFlow<HomeUiState> = combine(trades, profile, period, visibleClock, privacyOverride) { list, p, selected, now, privacy ->
         val safe = list.orEmpty(); val prof = p ?: UserProfile(); val zone = ZoneId.systemDefault(); val today = now.atZone(zone).toLocalDate()
         val sections = dashboardSections(safe, prof.dailyLossLimit, selected, today, zone)
         val filtered = sections.periodTrades
@@ -146,6 +159,7 @@ class HomeViewModel(tradeRepository: TradeRepository, profileRepository: Profile
             prop = prop, propTargetProgress = if (prop == null) 0f else (prop.netChange / prof.propProfitTarget).coerceIn(0.0, 1.0).toFloat(),
             propLossProgress = if (prop == null) 0f else (prop.lossUsed / prof.propMaxLoss).coerceIn(0.0, 1.0).toFloat(),
             currency = prof.currency, hideAmounts = privacy ?: p?.hideAmounts ?: true,
+            lossBreak = calculateLossBreak(safe, breakPreferences.settings(), breakPreferences.dismissedIds(breakOwner, today), now, zone),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState.Empty)
 }
