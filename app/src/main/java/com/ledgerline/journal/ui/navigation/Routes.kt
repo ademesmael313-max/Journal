@@ -9,6 +9,7 @@ object Routes {
     const val JOURNAL = "journal"
     const val ANALYTICS = "analytics"
     const val SETTINGS = "settings"
+    const val PLAYBOOK = "playbook"
 
     const val SESSIONS = "sessions"
     const val RISK = "risk"
@@ -22,7 +23,7 @@ object Routes {
     const val ORIGIN_NONE = "none"
 
     /** Destinations that show the bottom navigation. */
-    val topLevel: List<String> = listOf(HOME, JOURNAL, ANALYTICS, SETTINGS)
+    val topLevel: List<String> = listOf(HOME, JOURNAL, ANALYTICS, PLAYBOOK)
 
     fun newTrade(fromFab: Boolean = false) = if (fromFab) "new?fromFab=true" else "new"
     fun detail(tradeId: String, origin: String = ORIGIN_NONE) = "trade/$tradeId?origin=$origin"

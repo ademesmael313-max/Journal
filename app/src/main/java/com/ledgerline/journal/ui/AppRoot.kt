@@ -2,8 +2,6 @@ package com.ledgerline.journal.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.tween
@@ -21,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.FabPosition
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
@@ -31,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -50,7 +48,6 @@ import com.ledgerline.journal.di.AppContainer
 import com.ledgerline.journal.di.JournalViewModelFactory
 import com.ledgerline.journal.ui.components.LedgerBottomBar
 import com.ledgerline.journal.ui.components.LedgerToastHost
-import com.ledgerline.journal.ui.components.NewTradeFab
 import com.ledgerline.journal.ui.components.ToastController
 import com.ledgerline.journal.ui.navigation.Routes
 import com.ledgerline.journal.ui.navigation.navigateBottom
@@ -61,6 +58,8 @@ import com.ledgerline.journal.ui.screens.auth.FirebaseSetupScreen
 import com.ledgerline.journal.ui.screens.auth.SignInScreen
 import com.ledgerline.journal.ui.screens.home.HomeScreen
 import com.ledgerline.journal.ui.screens.home.HomeViewModel
+import com.ledgerline.journal.ui.screens.playbook.PlaybookViewModel
+import com.ledgerline.journal.ui.screens.playbook.PlaybookScreen
 import com.ledgerline.journal.ui.screens.sessions.SessionTrackerScreen
 import com.ledgerline.journal.ui.screens.risk.RiskCalculatorScreen
 import com.ledgerline.journal.ui.screens.settings.SettingsScreen
@@ -81,7 +80,9 @@ import kotlinx.coroutines.launch
 @Composable
 fun AppRoot(container: AppContainer, openReviewRequest: Int = 0, onReviewRequestHandled: () -> Unit = {}) {
     if (!container.isReady) {
-        MainApp(container = container, guest = true, openReviewRequest = openReviewRequest, onReviewRequestHandled = onReviewRequestHandled)
+        var guestActive by rememberSaveable { mutableStateOf(true) }
+        if (guestActive) MainApp(container = container, guest = true, onGuestExit = { guestActive = false }, openReviewRequest = openReviewRequest, onReviewRequestHandled = onReviewRequestHandled)
+        else FirebaseSetupScreen(container.firebaseConfigured, !container.webClientId.isNullOrBlank(), onContinueGuest = { guestActive = true })
         return
     }
 
@@ -110,7 +111,7 @@ fun AppRoot(container: AppContainer, openReviewRequest: Int = 0, onReviewRequest
     MainApp(container = container, openReviewRequest = openReviewRequest, onReviewRequestHandled = onReviewRequestHandled)
 }
 
-/** Single-activity shell: bottom navigation, floating "New trade" button and the nav graph. */
+/** Single-activity shell: bottom navigation and the nav graph. */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> Unit = {}, openReviewRequest: Int = 0, onReviewRequestHandled: () -> Unit = {}) {
@@ -139,22 +140,8 @@ fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> 
                 LedgerBottomBar(
                     currentRoute = currentRoute,
                     onSelect = { navController.navigateBottom(it) },
-                )
-            }
-        },
-        floatingActionButton = {
-            AnimatedVisibility(
-                visible = currentRoute == Routes.HOME || currentRoute == Routes.JOURNAL,
-                enter = EnterTransition.None,
-                exit = ExitTransition.None,
-            ) {
-                NewTradeFab(
-                    onClick = {
-                        if (navController.currentDestination?.route in listOf(Routes.HOME, Routes.JOURNAL)) {
-                            navController.navigate(Routes.newTrade(fromFab = true)) { launchSingleTop = true }
-                        }
-                    },
-                    modifier = Modifier.sharedBounds(
+                    onNewTrade = { navController.navigate(Routes.newTrade(fromFab = true)) { launchSingleTop = true } },
+                    newTradeModifier = Modifier.sharedBounds(
                         sharedContentState = rememberSharedContentState(key = "new-trade-fab"),
                         animatedVisibilityScope = this,
                         resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
@@ -162,7 +149,6 @@ fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> 
                 )
             }
         },
-        floatingActionButtonPosition = FabPosition.End,
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
         NavHost(
@@ -208,6 +194,7 @@ fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> 
                     onOpenSessions = { navController.navigate(Routes.SESSIONS) },
                     onOpenRisk = { navController.navigate(Routes.RISK) },
                     onOpenCharts = { navController.navigate(Routes.CHARTS) },
+                    onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                 )
             }
 
@@ -249,9 +236,14 @@ fun MainApp(container: AppContainer, guest: Boolean = false, onGuestExit: () -> 
                 AnalyticsScreen(viewModel = vm, onOpenJournal = { navController.navigateBottom(Routes.JOURNAL) })
             }
 
+            composable(Routes.PLAYBOOK) {
+                val vm: PlaybookViewModel = viewModel(factory = remember(container, guest) { JournalViewModelFactory(container, guest = guest) })
+                PlaybookScreen(viewModel = vm)
+            }
+
             composable(Routes.SETTINGS) {
                 val vm: SettingsViewModel = viewModel(factory = remember(container) { JournalViewModelFactory(container, guest = guest) })
-                SettingsScreen(viewModel = vm, guest = guest, onSignedOut = { if (guest) onGuestExit() else navController.popBackStack(Routes.HOME, false) })
+                SettingsScreen(viewModel = vm, guest = guest, onBack = { navController.popBackStack() }, onSignedOut = { if (guest) onGuestExit() else navController.popBackStack(Routes.HOME, false) })
             }
 
             composable(

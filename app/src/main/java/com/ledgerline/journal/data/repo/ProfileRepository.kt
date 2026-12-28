@@ -45,6 +45,21 @@ open class ProfileRepository(
         Unit
     }
 
+    /** Update only the playbook field, without replacing unrelated profile changes. */
+    open suspend fun savePlaybook(playbook: Map<String, String>): Result<Unit> = runCatching {
+        val ref = document() ?: throw IllegalStateException("Not signed in")
+        ref.set(mapOf("playbook" to playbook), SetOptions.mergeFields("playbook")).await()
+        Unit
+    }
+
+    /** Settings no longer edits playbook; do not overwrite it with an older draft. */
+    open suspend fun saveSettings(profile: UserProfile): Result<Unit> = runCatching {
+        val ref = document() ?: throw IllegalStateException("Not signed in")
+        val fields = profile.copy(updatedAt = System.currentTimeMillis()).toDocument().filterKeys { it in settingsFields }
+        ref.set(fields, SetOptions.mergeFields(fields.keys.toList())).await()
+        Unit
+    }
+
     open suspend fun saveDailyReview(date: String, wentWell: String, improve: String): Result<Unit> = runCatching {
         val ref = document() ?: throw IllegalStateException("Not signed in")
         require(runCatching { java.time.LocalDate.parse(date) }.isSuccess) { "Invalid review date" }
@@ -82,6 +97,7 @@ open class ProfileRepository(
     }
 
     private companion object {
+        val settingsFields = setOf("startingBalance", "riskPercent", "dailyLossLimit", "propTrackerEnabled", "propCurrentBalance", "propMaxLoss", "propProfitTarget", "currency", "defaultSymbol", "defaultAssetClass", "strategies", "setups", "hideAmounts", "updatedAt")
         const val USERS = "users"
         const val PROFILE = "profile"
         const val MAIN = "main"
