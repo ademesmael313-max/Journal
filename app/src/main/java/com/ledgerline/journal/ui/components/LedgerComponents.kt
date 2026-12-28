@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -54,8 +55,8 @@ import com.ledgerline.journal.ui.theme.pnlColor
 import com.ledgerline.journal.util.Format
 
 /**
- * The workhorse surface: a soft vertical gradient, a hairline border and an optional coloured
- * accent rail on the left. Everything else in the app is built on top of it.
+ * Shared section container. Dominant sections retain the raised ink surface; secondary sections
+ * are flat while keeping their shape, spacing and clickable transition bounds.
  */
 @Composable
 fun LedgerCard(
@@ -64,6 +65,7 @@ fun LedgerCard(
     accent: Color? = null,
     corner: Dp = 24.dp,
     contentPadding: PaddingValues = PaddingValues(16.dp),
+    dominant: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(corner)
@@ -78,8 +80,8 @@ fun LedgerCard(
     Row(
         modifier = modifier
             .clip(shape)
-            .background(background, shape)
-            .border(1.dp, colors.outline.copy(alpha = 0.6f), shape)
+            .then(if (dominant) Modifier.background(background, shape).border(1.dp, colors.outline.copy(alpha = 0.6f), shape) else Modifier)
+            .heightIn(min = if (onClick != null) 48.dp else 0.dp)
             .then(click),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -92,7 +94,7 @@ fun LedgerCard(
                     .clip(RoundedCornerShape(2.dp))
                     .background(accent),
             )
-            Spacer(Modifier.width(13.dp))
+            Spacer(Modifier.width(12.dp))
         }
         Column(
             modifier = Modifier
@@ -115,7 +117,7 @@ fun SectionHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 6.dp, bottom = 10.dp),
+            .padding(top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -157,7 +159,7 @@ fun StatTile(
         modifier = modifier,
         accent = accent,
         corner = 18.dp,
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 13.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = TextMuted)
         Spacer(Modifier.height(5.dp))
@@ -203,12 +205,12 @@ fun SideBadge(side: Side, modifier: Modifier = Modifier) {
         modifier = modifier
             .clip(RoundedCornerShape(7.dp))
             .background(color.copy(alpha = 0.16f))
-            .padding(horizontal = 7.dp, vertical = 3.dp),
+            .padding(horizontal = 8.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         Icon(icon, contentDescription = side.label, tint = color, modifier = Modifier.size(11.dp))
-        Text(side.label, color = color, style = MaterialTheme.typography.labelSmall)
+        Text(side.label, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelSmall)
     }
 }
 
@@ -247,8 +249,8 @@ fun Pill(
         modifier = modifier
             .clip(RoundedCornerShape(100.dp))
             .background(color)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
+            .then(if (onClick != null) Modifier.heightIn(min = 48.dp).clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 8.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -269,7 +271,7 @@ fun InfoRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 9.dp),
+            .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -306,7 +308,7 @@ fun EmptyState(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 28.dp),
+            .padding(horizontal = 24.dp, vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.size(140.dp)) {
@@ -326,9 +328,9 @@ fun EmptyState(
                 Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
             }
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(16.dp))
         Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             subtitle,
             style = MaterialTheme.typography.bodyMedium,
@@ -336,7 +338,7 @@ fun EmptyState(
             textAlign = TextAlign.Center,
         )
         if (actionLabel != null && onAction != null) {
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(16.dp))
             PrimaryButton(text = actionLabel, onClick = onAction)
         }
     }
@@ -386,7 +388,7 @@ fun GradientRule(modifier: Modifier = Modifier) {
 fun LegendItem(color: Color, label: String, modifier: Modifier = Modifier) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(7.dp).clip(CircleShape).background(color))
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(8.dp))
         Text(label, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
     }
 }

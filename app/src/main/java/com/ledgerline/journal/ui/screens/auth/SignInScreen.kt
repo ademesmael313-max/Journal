@@ -140,7 +140,7 @@ fun SignInScreen(
 
             Wordmark()
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 text = "Every trade, accounted for.",
                 style = MaterialTheme.typography.bodyLarge,
@@ -150,7 +150,7 @@ fun SignInScreen(
 
             Spacer(Modifier.height(44.dp))
 
-            LedgerCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(18.dp)) {
+            LedgerCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
                 FeatureRow(Icons.Rounded.ShowChart, "Log the numbers", "Entry, exit, stop, target, size, fees — P&L and R-multiple calculated for you.", Cyan)
                 Spacer(Modifier.height(16.dp))
                 FeatureRow(Icons.Rounded.Psychology, "Log the mindset", "Emotion, mistakes, plan adherence and a self-rating for every single trade.", Signal)
@@ -160,7 +160,7 @@ fun SignInScreen(
 
             Spacer(Modifier.height(24.dp))
 
-            LedgerCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(18.dp)) {
+            LedgerCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), dominant = true) {
                 SegmentedControl(
                     options = listOf(false, true),
                     selected = isCreateAccount,
@@ -168,7 +168,7 @@ fun SignInScreen(
                     onSelect = { isCreateAccount = it; error = null },
                 )
 
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
 
                 AnimatedVisibility(visible = isCreateAccount) {
                     Column {
@@ -181,7 +181,7 @@ fun SignInScreen(
                             colors = authFieldColors(),
                             shape = RoundedCornerShape(12.dp),
                         )
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(8.dp))
                     }
                 }
 
@@ -195,7 +195,7 @@ fun SignInScreen(
                     colors = authFieldColors(),
                     shape = RoundedCornerShape(12.dp),
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
@@ -207,7 +207,7 @@ fun SignInScreen(
                     colors = authFieldColors(),
                     shape = RoundedCornerShape(12.dp),
                 )
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
                 PrimaryButton(
                     text = if (isCreateAccount) "Create account" else "Sign in",
                     loading = loading,
@@ -247,7 +247,7 @@ fun SignInScreen(
             )
 
             error?.let { message ->
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
                 Text(
                     text = message,
                     style = MaterialTheme.typography.bodySmall,
@@ -256,7 +256,7 @@ fun SignInScreen(
                 )
             }
 
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(32.dp))
             Text(
                 text = "By continuing you agree to store your journal in your own Google Cloud project.",
                 style = MaterialTheme.typography.labelSmall,
@@ -302,7 +302,7 @@ private fun FeatureRow(icon: androidx.compose.ui.graphics.vector.ImageVector, ti
         ) {
             Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(17.dp))
         }
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(16.dp))
         Column {
             Text(title, style = MaterialTheme.typography.titleSmall, color = White)
             Spacer(Modifier.height(2.dp))

@@ -60,7 +60,7 @@ fun CloseTradeSheet(
 
     ModalBottomSheet(onDismissRequest = { if (!saving) onDismiss() }) {
         Column(
-            Modifier.fillMaxWidth().imePadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
+            Modifier.fillMaxWidth().imePadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text("Close trade", style = MaterialTheme.typography.headlineSmall)

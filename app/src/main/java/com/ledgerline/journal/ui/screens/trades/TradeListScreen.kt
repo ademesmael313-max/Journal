@@ -49,8 +49,8 @@ fun TradeListScreen(viewModel: TradesViewModel, onOpenTrade: (String) -> Unit, o
     if (showFilters) FilterSheet(state.filters, state.symbols, state.strategies, onDismiss = { showFilters = false }, onApply = {
         viewModel.applyFilters(it); showFilters = false
     })
-    LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 20.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item(key = "heading") { Eyebrow("YOUR RECORD", color = Signal); Text("The journal", style = MaterialTheme.typography.headlineMedium); Text("${state.shown} of ${state.total} trades", color = TextSecondary) }
+    LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item(key = "heading") { Eyebrow("YOUR RECORD", color = SignalSoft); Text("The journal", style = MaterialTheme.typography.headlineMedium); Text("${state.shown} of ${state.total} trades", color = TextSecondary) }
         item(key = "search") {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 LedgerTextField(state.filters.query, viewModel::setQuery, "Search trades", modifier = Modifier.weight(1f), placeholder = "Symbol, strategy, notes…")
@@ -134,7 +134,7 @@ private fun FilterSheet(current: TradeFilters, symbols: List<String>, strategies
     var selectedSessions by rememberSaveable { mutableStateOf(ArrayList(current.sessions.map { it.name })) }
     fun toggle(values: ArrayList<String>, value: String): ArrayList<String> = ArrayList(if (value in values) values - value else values + value)
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 20.dp)) {
+        Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp)) {
             Text("Filters and sorting", style = MaterialTheme.typography.headlineSmall)
             Text("Reset clears the sheet selections and sort; Apply saves them. Search stays separate.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
             LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(2.dp)) {

@@ -47,11 +47,11 @@ fun SettingsScreen(viewModel: SettingsViewModel, guest: Boolean, onBack: () -> U
             ReviewReminder.disable(context)
             viewModel.signOut(onSignedOut)
         }, { confirmExit = false })
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         LedgerTopBar("Settings", onBack = { if (!operationInProgress) onBack() })
-        Eyebrow("YOUR SPACE", color = Signal)
+        Eyebrow("YOUR SPACE", color = SignalSoft)
         Text("Your journal, your rules.", style = MaterialTheme.typography.headlineMedium)
-        LedgerCard {
+        LedgerCard(dominant = true) {
             Text(if (guest) "Local guest journal" else state.displayName.ifBlank { "Google account" }, style = MaterialTheme.typography.titleMedium)
             Text(if (guest) "Stored only on this device; not synced to Google." else state.email, color = TextSecondary)
         }
@@ -77,7 +77,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, guest: Boolean, onBack: () -> U
 fun SettingsPageScreen(page: SettingsPage, viewModel: SettingsViewModel, guest: Boolean, onBack: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     if (state.loading) {
-        Column(Modifier.fillMaxSize().padding(20.dp)) { LedgerTopBar(page.title, onBack = onBack); CircularProgressIndicator() }
+        Column(Modifier.fillMaxSize().padding(16.dp)) { LedgerTopBar(page.title, onBack = onBack); CircularProgressIndicator() }
         return
     }
     when (page) {
@@ -99,7 +99,7 @@ private fun PageShell(page: SettingsPage, state: SettingsUiState, viewModel: Set
     if (confirmDiscard) ConfirmDialog("Discard changes?", "Your unsaved changes on this page will be lost.", "Discard", {
         confirmDiscard = false; onDiscard(); onBack()
     }, { confirmDiscard = false }, destructive = true)
-    Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         LedgerTopBar(page.title, onBack = ::leave)
         state.messages[page.name]?.let { message ->
             LedgerCard { Text(message, color = TextSecondary); TextButton(onClick = { viewModel.dismissMessage(page.name) }) { Text("Dismiss") } }
@@ -115,7 +115,7 @@ private fun PageShell(page: SettingsPage, state: SettingsUiState, viewModel: Set
 @Composable
 private fun AccountPage(state: SettingsUiState, vm: SettingsViewModel, guest: Boolean, onBack: () -> Unit) {
     PageShell(SettingsPage.ACCOUNT, state, vm, state.dirty, vm::discardChanges, onBack) {
-        LedgerCard {
+        LedgerCard(dominant = true) {
             Text(if (guest) "Local guest journal" else state.displayName.ifBlank { "Google account" }, style = MaterialTheme.typography.titleMedium)
             Text(if (guest) "Your profile is stored on this device, not synced to a Google account." else state.email, color = TextSecondary)
         }

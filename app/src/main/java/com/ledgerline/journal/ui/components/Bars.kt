@@ -53,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ledgerline.journal.ui.navigation.Routes
 import com.ledgerline.journal.ui.theme.Signal
+import com.ledgerline.journal.ui.theme.SignalDeep
 import com.ledgerline.journal.ui.theme.TextMuted
 import com.ledgerline.journal.ui.theme.TextSecondary
 import com.ledgerline.journal.ui.theme.White
@@ -91,11 +92,11 @@ fun LedgerBottomBar(
     var rowHeight by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
     BoxWithConstraints(modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).padding(top = 12.dp)) {
-        val itemWidth = (maxWidth - 12.dp) / 5
+        val itemWidth = (maxWidth - 16.dp) / 5
         Box(Modifier.matchParentSize().clip(RoundedCornerShape(26.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f), RoundedCornerShape(26.dp)))
-        Box(Modifier.padding(6.dp)) {
+        Box(Modifier.padding(8.dp)) {
             if (selectedIndex >= 0) {
                 val center = ((leadingStart + leadingEnd) / 2f).coerceIn(0.5f, 4.5f)
                 val width = (leadingEnd - leadingStart).coerceIn(1f, 1.4f).coerceAtMost(2f * minOf(center, 5f - center))
@@ -108,7 +109,7 @@ fun LedgerBottomBar(
                     if (index == 2) {
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                             Box(newTradeModifier.offset(y = (-10).dp).size(52.dp).clip(RoundedCornerShape(18.dp))
-                                .background(Signal).semantics { contentDescription = "New trade" }
+                                .background(SignalDeep).semantics { contentDescription = "New trade" }
                                 .clickable(role = Role.Button, onClick = onNewTrade), contentAlignment = Alignment.Center) {
                                 Icon(Icons.Rounded.Add, contentDescription = null, tint = White)
                             }
@@ -117,7 +118,7 @@ fun LedgerBottomBar(
                     val selected = currentRoute == item.route
                     val tint by animateColorAsState(targetValue = if (selected) White else TextMuted, label = "navTint")
                     Column(Modifier.weight(1f).heightIn(min = 55.dp).clip(RoundedCornerShape(20.dp))
-                        .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(item.route) }).padding(vertical = 9.dp),
+                        .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(item.route) }).padding(vertical = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(item.icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.height(3.dp))
@@ -141,11 +142,11 @@ fun LedgerTopBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
-            IconButton(onClick = onBack, modifier = Modifier.size(38.dp)) {
+            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                 Icon(
                     Icons.AutoMirrored.Rounded.ArrowBack,
                     contentDescription = "Back",
@@ -153,7 +154,7 @@ fun LedgerTopBar(
                     modifier = Modifier.size(20.dp),
                 )
             }
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(8.dp))
         }
         Column(Modifier.weight(1f)) {
             Text(

@@ -13,6 +13,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -89,9 +92,9 @@ fun LedgerToastHost(controller: ToastController, modifier: Modifier = Modifier) 
                     .clip(RoundedCornerShape(16.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.98f))
                     .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
-                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                    .padding(horizontal = 16.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Box(Modifier.size(7.dp).background(Signal, CircleShape))
                 Text(
@@ -111,7 +114,10 @@ fun LedgerToastHost(controller: ToastController, modifier: Modifier = Modifier) 
                                 controller.dismiss(active.id)
                                 active.action.invoke()
                             }
-                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                            .heightIn(min = 48.dp)
+                            .widthIn(min = 48.dp)
+                            .wrapContentHeight(Alignment.CenterVertically)
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
                     )
                 }
             }

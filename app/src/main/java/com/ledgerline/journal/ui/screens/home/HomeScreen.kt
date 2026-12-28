@@ -47,7 +47,7 @@ fun HomeScreen(viewModel: HomeViewModel, onOpenTrade: (String) -> Unit, onNewTra
     } }
     val stats = state.stats
     val numeric = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum")
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Spacer(Modifier.height(4.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -111,7 +111,7 @@ fun HomeScreen(viewModel: HomeViewModel, onOpenTrade: (String) -> Unit, onNewTra
                     Text("${trade.side.label} · ${TimeUtils.formatDateTime(trade.entryTime)}", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Text(if (trade.isOpen) "OPEN" else if (state.hideAmounts) "••••" else Format.moneySigned(trade.pnl, state.currency), style = numeric, color = if (state.hideAmounts) TextSecondary else if (trade.isOpen) Signal else pnlColor(trade.pnl))
+                    Text(if (trade.isOpen) "OPEN" else if (state.hideAmounts) "••••" else Format.moneySigned(trade.pnl, state.currency), style = numeric, color = if (state.hideAmounts) TextSecondary else if (trade.isOpen) SignalSoft else pnlColor(trade.pnl))
                     Text(trade.strategy.ifBlank { trade.assetClass.label }, color = TextMuted, style = MaterialTheme.typography.labelSmall)
                 }
             }
@@ -149,10 +149,10 @@ private fun DailyRiskCard(state: HomeUiState, onSettings: () -> Unit) {
     val risk = state.dailyRisk
     val color by animateColorAsState(when (risk.level) { DailyRiskLevel.REACHED -> Loss; DailyRiskLevel.NEAR -> Amber; DailyRiskLevel.NORMAL -> Profit; DailyRiskLevel.DISABLED -> TextMuted }, tween(500), label = "risk color")
     val progress by animateFloatAsState(state.riskProgress, tween(700), label = "risk progress")
-    LedgerCard {
-        Text("TODAY'S DAILY RISK", style = MaterialTheme.typography.labelLarge, color = Signal)
+    LedgerCard(dominant = true) {
+        Text("TODAY'S DAILY RISK", style = MaterialTheme.typography.labelLarge, color = SignalSoft)
         Text(when (risk.level) { DailyRiskLevel.DISABLED -> "Limit off"; DailyRiskLevel.NORMAL -> "Within limit"; DailyRiskLevel.NEAR -> "Near limit"; DailyRiskLevel.REACHED -> "Limit reached" }, color = color, style = MaterialTheme.typography.labelLarge)
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
         if (risk.level == DailyRiskLevel.DISABLED) {
             Text("Today's realized P&L", color = TextSecondary)
             RollingAmount(risk.realizedNet, state.currency, state.hideAmounts, style = MaterialTheme.typography.headlineMedium)
@@ -160,11 +160,11 @@ private fun DailyRiskCard(state: HomeUiState, onSettings: () -> Unit) {
         } else {
             Text("Remaining daily loss allowance", color = TextSecondary)
             Text(if (state.hideAmounts) "••••" else Format.money(state.remaining, state.currency), style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"))
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             LinearProgressIndicator(progress = progress, modifier = Modifier.fillMaxWidth().height(6.dp), color = color, trackColor = SurfaceHighest)
             Text(if (state.hideAmounts) "Loss and limit hidden" else "${Format.money(risk.loss, state.currency)} of ${Format.money(risk.limit, state.currency)} used", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text("Net realized loss in your device time zone; excludes open P&L and broker-specific rules.", color = TextMuted, style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -214,7 +214,7 @@ fun TradeRow(trade: Trade, currency: String, hide: Boolean, modifier: Modifier =
                 Text("${trade.side.label} · ${TimeUtils.formatDateTime(trade.entryTime)}", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
             }
             Column {
-                Text(if (trade.isOpen) "OPEN" else if (hide) "••••" else Format.moneySigned(trade.pnl, currency), color = if (trade.isOpen) Signal else pnlColor(trade.pnl), style = MaterialTheme.typography.titleMedium)
+                Text(if (trade.isOpen) "OPEN" else if (hide) "••••" else Format.moneySigned(trade.pnl, currency), color = if (trade.isOpen) SignalSoft else pnlColor(trade.pnl), style = MaterialTheme.typography.titleMedium)
                 Text(trade.strategy.ifBlank { trade.assetClass.label }, color = TextMuted, style = MaterialTheme.typography.labelSmall)
             }
         }

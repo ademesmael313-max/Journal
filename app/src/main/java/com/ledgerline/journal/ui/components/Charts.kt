@@ -347,14 +347,14 @@ fun PnlBars(
                 }
             }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing)) {
             items.forEach { (label, value) ->
                 Text(
                     text = label,
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (abs(value) < 0.005) labelColor else pnlColor(value).copy(alpha = 0.85f),
+                    color = if (abs(value) < 0.005) labelColor else pnlColor(value),
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                 )
@@ -452,7 +452,7 @@ fun ComparisonBar(
                 maxLines = 1,
             )
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -577,7 +577,7 @@ fun ChartFrame(
                 trailing()
             }
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
         content()
     }
 }

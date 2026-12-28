@@ -97,7 +97,7 @@ fun TradeDetailScreen(
         },
         bottomBar = {
             state.trade?.takeIf { it.isOpen }?.let { trade ->
-                Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = 20.dp, vertical = 12.dp)) {
+                Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = 16.dp, vertical = 12.dp)) {
                     PrimaryButton("Close trade", { viewModel.clearCloseError(); showCloseSheet = true }, enabled = trade.brokerNetPnl == null && !closing)
                     if (trade.brokerNetPnl != null) Text("Broker-reported execution details cannot be changed.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                 }
@@ -105,23 +105,23 @@ fun TradeDetailScreen(
         },
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
-            if (state.loading) item(key = "loading") { Box(Modifier.fillMaxWidth().padding(20.dp)) { CircularProgressIndicator() } }
-            if (state.notFound) item(key = "not-found") { Text("Trade not found.", modifier = Modifier.padding(20.dp)) }
+            if (state.loading) item(key = "loading") { Box(Modifier.fillMaxWidth().padding(16.dp)) { CircularProgressIndicator() } }
+            if (state.notFound) item(key = "not-found") { Text("Trade not found.", modifier = Modifier.padding(16.dp)) }
             state.trade?.let { trade ->
                 item(key = "header") {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Eyebrow("${trade.assetClass.label} / ${trade.side.label}", color = Signal)
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Eyebrow("${trade.assetClass.label} / ${trade.side.label}", color = SignalSoft)
                         Text(trade.displaySymbol, style = MaterialTheme.typography.headlineLarge)
                         Text(if (trade.isOpen) "Open position" else "Closed · ${trade.result.label}", color = TextSecondary)
                         Text(if (trade.isOpen) "Open" else if (state.hideAmounts) "••••" else Format.moneySigned(trade.pnl, state.currency),
                             style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
-                            color = if (trade.isOpen) Signal else if (state.hideAmounts) TextSecondary else pnlColor(trade.pnl))
+                            color = if (trade.isOpen) SignalSoft else if (state.hideAmounts) TextSecondary else pnlColor(trade.pnl))
                         Text("R multiple · ${if (trade.isOpen) "—" else Format.r(trade.r)}", color = TextSecondary)
                     }
                 }
                 trade.screenshotUri?.let { reference ->
                     item(key = "screenshot") {
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Screenshot", style = MaterialTheme.typography.titleLarge)
                             if (state.hideAmounts) Text("Screenshot hidden while amounts are hidden.", color = TextSecondary)
                             else {
@@ -137,7 +137,7 @@ fun TradeDetailScreen(
                     }
                 }
                 item(key = "tab-content") {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         when (selectedTab) {
                             DetailTab.NUMBERS -> NumbersTab(trade, state.currency, state.hideAmounts)
                             DetailTab.PROCESS -> ProcessTab(trade)

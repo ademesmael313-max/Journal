@@ -39,16 +39,16 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel, onOpenJournal: () -> Unit) {
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(20.dp),
+        contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Eyebrow("THE BIG PICTURE", color = Signal)
+                Eyebrow("THE BIG PICTURE", color = SignalSoft)
                 Text("Insights", style = MaterialTheme.typography.headlineMedium)
                 Text("Patterns worth paying attention to.", color = TextSecondary)
                 if (state.loading) CircularProgressIndicator()
-                LedgerCard {
+                LedgerCard(dominant = true) {
                     Text("Weekly AI review", style = MaterialTheme.typography.titleLarge)
                     Spacer(Modifier.height(4.dp))
                     Text("Review the last 7 calendar days using aggregate closed-trade results. No notes, symbols, screenshots or trade IDs are sent.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
@@ -137,7 +137,7 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel, onOpenJournal: () -> Unit) {
                         LedgerCard {
                             InfoRow("${hour.hour.toString().padStart(2, '0')}:00 · ${hour.count} trades", if (hidden) "••••" else Format.moneySigned(hour.pnl, state.currency), valueColor = if (hidden) TextSecondary else pnlColor(hour.pnl))
                             if (!hidden) {
-                                Spacer(Modifier.height(6.dp))
+                                Spacer(Modifier.height(8.dp))
                                 LinearProgressIndicator(progress = progress, modifier = Modifier.fillMaxWidth().height(6.dp), color = pnlColor(hour.pnl), trackColor = SurfaceHighest)
                             }
                         }
@@ -171,7 +171,7 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel, onOpenJournal: () -> Unit) {
                         InfoRow(bucket.label, if (hidden) "••••" else Format.moneySigned(bucket.pnl, state.currency), valueColor = if (hidden) TextSecondary else pnlColor(bucket.pnl), bold = true)
                         Text("${bucket.trades} closed · ${bucket.wins} wins / ${bucket.losses} losses", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                         Text("Win rate ${Format.percent(bucket.winRate * 100.0)}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(8.dp))
                         LinearProgressIndicator(progress = animatedRate, modifier = Modifier.fillMaxWidth().height(6.dp), color = Signal, trackColor = SurfaceHighest)
                         Spacer(Modifier.height(8.dp))
                         Text("Average trade ${if (hidden) "••••" else Format.moneySigned(bucket.avgPnl, state.currency)} · Average R ${Format.r(bucket.avgR)}", style = MaterialTheme.typography.bodySmall, color = TextMuted)
@@ -181,7 +181,7 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel, onOpenJournal: () -> Unit) {
             }
         }
         item { TextButton(onClick = onOpenJournal) { Text("Open journal →") } }
-        item { Spacer(Modifier.height(30.dp)) }
+        item { Spacer(Modifier.height(32.dp)) }
     }
 }
 

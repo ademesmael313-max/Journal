@@ -54,7 +54,7 @@ fun PreTradeCheckInScreen(viewModel: TradeEditorViewModel, onBack: () -> Unit, m
     val warnings = preTradeWarnings(form.emotion, form.focusLevel.toIntOrNull(), form.sleepHours.toDoubleOrNull(), form.checklistRules, form.checklistCompleted)
 
     Column(
-        modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState()).padding(20.dp),
+        modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         LedgerTopBar("Trade check-in", onBack = ::goBack)
@@ -95,7 +95,7 @@ fun PreTradeCheckInScreen(viewModel: TradeEditorViewModel, onBack: () -> Unit, m
                 }
             }
             if (step == CheckInStep.WARNING && warnings.isNotEmpty()) {
-                LedgerCard {
+                LedgerCard(dominant = true) {
                     Text("Consider pausing", color = Amber, style = MaterialTheme.typography.titleMedium)
                     Text("If you're about to trade, you may want to wait. If you're logging a past trade, you can note this context and continue.", color = TextSecondary)
                     warnings.forEach { warning ->

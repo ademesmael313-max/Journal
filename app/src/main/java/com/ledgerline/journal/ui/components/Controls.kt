@@ -91,6 +91,8 @@ import com.ledgerline.journal.ui.theme.Amber
 import com.ledgerline.journal.ui.theme.Loss
 import com.ledgerline.journal.ui.theme.OutlineStrong
 import com.ledgerline.journal.ui.theme.Signal
+import com.ledgerline.journal.ui.theme.SignalDeep
+import com.ledgerline.journal.ui.theme.SignalSoft
 import com.ledgerline.journal.ui.theme.TextMuted
 import com.ledgerline.journal.ui.theme.TextSecondary
 import com.ledgerline.journal.ui.theme.White
@@ -117,15 +119,15 @@ fun PrimaryButton(
         modifier = modifier
             .scale(pressScale)
             .fillMaxWidth()
-            .height(52.dp),
+            .heightIn(min = 52.dp),
         shape = RoundedCornerShape(16.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = Signal,
+            containerColor = SignalDeep,
             contentColor = White,
-            disabledContainerColor = Signal.copy(alpha = 0.35f),
-            disabledContentColor = White.copy(alpha = 0.75f),
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            disabledContentColor = TextSecondary,
         ),
-        contentPadding = PaddingValues(horizontal = 20.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp),
     ) {
         if (loading) {
             CircularProgressIndicator(
@@ -134,12 +136,12 @@ fun PrimaryButton(
                 color = White,
                 trackColor = Color.Transparent,
             )
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(8.dp))
         } else if (icon != null) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
         }
-        Text(text, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+        Text(text, style = MaterialTheme.typography.titleMedium, maxLines = 2)
     }
 }
 
@@ -162,17 +164,17 @@ fun SecondaryButton(
         modifier = modifier
             .scale(pressScale)
             .fillMaxWidth()
-            .height(52.dp),
+            .heightIn(min = 52.dp),
         shape = RoundedCornerShape(16.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, OutlineStrong),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-        contentPadding = PaddingValues(horizontal = 20.dp),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface, disabledContentColor = TextSecondary),
+        contentPadding = PaddingValues(horizontal = 16.dp),
     ) {
         if (icon != null) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = TextSecondary)
             Spacer(Modifier.width(8.dp))
         }
-        Text(text, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+        Text(text, style = MaterialTheme.typography.titleMedium, maxLines = 2)
     }
 }
 
@@ -189,21 +191,21 @@ fun DangerButton(
         enabled = enabled,
         modifier = modifier
             .fillMaxWidth()
-            .height(50.dp),
+            .heightIn(min = 52.dp),
         shape = RoundedCornerShape(16.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = Loss.copy(alpha = 0.14f),
+            containerColor = MaterialTheme.colorScheme.errorContainer,
             contentColor = Loss,
-            disabledContainerColor = Loss.copy(alpha = 0.08f),
-            disabledContentColor = Loss.copy(alpha = 0.5f),
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            disabledContentColor = TextSecondary,
         ),
-        contentPadding = PaddingValues(horizontal = 20.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp),
     ) {
         if (icon != null) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
         }
-        Text(text, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+        Text(text, style = MaterialTheme.typography.titleMedium, maxLines = 2)
     }
 }
 
@@ -216,7 +218,7 @@ fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
     ) {
         if (icon != null) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(8.dp))
         }
         Text(text, style = MaterialTheme.typography.labelLarge)
     }
@@ -319,10 +321,11 @@ fun <T> SegmentedControl(
     label: (T) -> String,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
-    height: Dp = 44.dp,
+    height: Dp = 54.dp,
 ) {
     if (options.isEmpty()) return
     val selectedIndex = options.indexOf(selected)
+    val controlHeight = maxOf(height, 54.dp * LocalDensity.current.fontScale)
     val transition = updateTransition(targetState = selectedIndex.coerceAtLeast(0), label = "segmented pill")
     // Edges use different springs in each direction: the leading edge moves first.
     val start by transition.animateFloat(transitionSpec = {
@@ -344,7 +347,7 @@ fun <T> SegmentedControl(
             Box(
                 Modifier.offset(x = segmentWidth * left)
                     .width(segmentWidth * (right - left))
-                    .height(height - 6.dp)
+                    .height(controlHeight - 6.dp)
                     .clip(RoundedCornerShape(11.dp))
                     .background(Signal.copy(alpha = 0.22f))
                     .border(1.dp, Signal.copy(alpha = 0.55f), RoundedCornerShape(11.dp))
@@ -356,12 +359,12 @@ fun <T> SegmentedControl(
                 val isSelected = option == selected
                 val textColor by animateColorAsState(if (isSelected) White else TextSecondary, label = "segment text")
                 Box(
-                    modifier = Modifier.weight(1f).height(height - 6.dp)
+                    modifier = Modifier.weight(1f).height(controlHeight - 6.dp)
                         .clip(RoundedCornerShape(11.dp))
                         .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(option) }),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(label(option), style = MaterialTheme.typography.labelLarge, color = textColor, maxLines = 1)
+                    Text(label(option), style = MaterialTheme.typography.labelLarge, color = textColor, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
             }
         }
@@ -440,7 +443,7 @@ fun <T> OptionPicker(
                 .border(1.dp, OutlineStrong, RoundedCornerShape(14.dp))
                 .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
                 .clickable(role = Role.Button) { expanded = !expanded }
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
@@ -498,7 +501,7 @@ fun StarRating(value: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifie
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         (1..5).forEach { star ->
             val filled = star <= value
-            IconButton(onClick = { onChange(star) }, modifier = Modifier.size(38.dp)) {
+            IconButton(onClick = { onChange(star) }, modifier = Modifier.size(48.dp)) {
                 Icon(
                     imageVector = if (filled) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                     contentDescription = "Rate $star of 5",
@@ -618,8 +621,8 @@ fun TagEditor(
     Column(modifier = modifier.fillMaxWidth()) {
         tags.chunked(2).forEach { rowTags ->
             Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 rowTags.forEach { tag ->
                     Row(
@@ -627,8 +630,9 @@ fun TagEditor(
                             .weight(1f)
                             .clip(RoundedCornerShape(100.dp))
                             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                            .heightIn(min = 48.dp)
                             .clickable { onRemove(tag) }
-                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
@@ -661,7 +665,7 @@ fun TagEditor(
                 },
                 enabled = draft.isNotBlank(),
             ) {
-                Icon(Icons.Rounded.Add, contentDescription = "Add tag", tint = Signal)
+                Icon(Icons.Rounded.Add, contentDescription = "Add tag", tint = SignalSoft)
             }
         }
     }

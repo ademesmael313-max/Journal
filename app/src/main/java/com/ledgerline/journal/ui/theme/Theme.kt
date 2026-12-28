@@ -17,8 +17,8 @@ private val LedgerShapes = Shapes(
 )
 
 private val LedgerColors = darkColorScheme(
-    primary = Signal,
-    onPrimary = Color.White,
+    primary = SignalSoft,
+    onPrimary = Ink,
     primaryContainer = SignalDeep,
     onPrimaryContainer = Color.White,
     inversePrimary = SignalSoft,
@@ -34,7 +34,7 @@ private val LedgerColors = darkColorScheme(
     onTertiaryContainer = Color(0xFFFFE3B8),
 
     error = Loss,
-    onError = Color.White,
+    onError = Ink,
     errorContainer = Color(0xFF3D1220),
     onErrorContainer = Color(0xFFFFD9DE),
 

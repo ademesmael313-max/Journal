@@ -44,7 +44,7 @@ fun JournalCalendar(
     val weeks = (firstOffset + month.lengthOfMonth() + 6) / 7
     val monthTrades = days.filterKeys { YearMonth.from(it) == month }.values.flatten()
     val monthPnl = monthTrades.sumOf { it.pnl }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = { monthKey = month.minusMonths(1).toString(); selectedKey = null }) { Text("‹") }
             Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())), style = MaterialTheme.typography.titleMedium)
@@ -67,11 +67,11 @@ fun JournalCalendar(
                     val dayTrades = date?.let { days[it] }.orEmpty()
                     val pnl = dayTrades.sumOf { it.pnl }
                     val color = when { date == selected -> Signal.copy(alpha = .35f); dayTrades.isEmpty() -> SurfaceLow; pnl > 0 -> Profit.copy(alpha = .18f); pnl < 0 -> Loss.copy(alpha = .18f); else -> SurfaceHigh }
-                    Column(Modifier.weight(1f).height(65.dp).background(color, RoundedCornerShape(7.dp)).then(if (date != null) Modifier.clickable { selectedKey = date.toString() } else Modifier).padding(4.dp)) {
+                    Column(Modifier.weight(1f).heightIn(min = 64.dp).background(color, RoundedCornerShape(7.dp)).then(if (date != null) Modifier.clickable { selectedKey = date.toString() } else Modifier).padding(4.dp)) {
                         if (date != null) {
                             Text("$number", style = MaterialTheme.typography.labelSmall)
                             if (dayTrades.isNotEmpty()) {
-                                Text(if (hideAmounts) "•••" else Format.compact(pnl, currency), style = MaterialTheme.typography.labelSmall, color = pnlColor(pnl), maxLines = 1)
+                                Text(if (hideAmounts) "•••" else Format.compact(pnl, currency), style = MaterialTheme.typography.labelSmall, color = if (date == selected) TextPrimary else pnlColor(pnl), maxLines = 1)
                                 Text("${dayTrades.size} tr", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                             }
                         }
@@ -88,7 +88,7 @@ fun JournalCalendar(
             val checklistTrades = selectedTrades.filter { it.checklistRules.isNotEmpty() }
             val rulesTotal = checklistTrades.sumOf { it.checklistRules.size }
             val rulesChecked = checklistTrades.sumOf { t -> t.checklistRules.count { it in t.checklistCompleted } }
-            LedgerCard {
+            LedgerCard(dominant = true) {
                 Text("Daily review · filtered trades", style = MaterialTheme.typography.titleMedium)
                 Text("${selectedTrades.size} closed · ${if (hideAmounts) "••••" else Format.moneySigned(selectedTrades.sumOf { it.pnl }, currency)}", color = TextSecondary)
                 Text(if (selectedTrades.isEmpty()) "Plan adherence: —" else "Plan followed: $planCount / ${selectedTrades.size}", color = TextSecondary)

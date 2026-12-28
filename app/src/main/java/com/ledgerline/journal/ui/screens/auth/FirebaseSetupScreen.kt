@@ -14,12 +14,12 @@ import com.ledgerline.journal.ui.theme.TextSecondary
 
 @Composable
 fun FirebaseSetupScreen(firebaseConfigured: Boolean, webClientIdPresent: Boolean, onContinueGuest: () -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Spacer(Modifier.height(42.dp))
         Text("LEDGERLINE / SETUP", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         Text("Your journal needs a home.", style = MaterialTheme.typography.headlineLarge)
         Text("Connect a Firebase project to enable Google sign-in and private cloud storage.", color = TextSecondary)
-        LedgerCard {
+        LedgerCard(dominant = true) {
             Text("1  Create a Firebase project and add Android app com.ledgerline.journal")
             Spacer(Modifier.height(16.dp))
             Text("2  Enable Google sign-in and Cloud Firestore; add your signing SHA-1.")
