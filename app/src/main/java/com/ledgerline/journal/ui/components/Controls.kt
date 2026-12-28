@@ -83,6 +83,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -240,6 +241,7 @@ fun LedgerTextField(
     singleLine: Boolean = true,
     minLines: Int = 1,
     leadingIcon: ImageVector? = null,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
     OutlinedTextField(
         value = value,
@@ -249,6 +251,7 @@ fun LedgerTextField(
         placeholder = placeholder?.let { { Text(it, color = TextMuted) } },
         singleLine = singleLine,
         minLines = minLines,
+        visualTransformation = visualTransformation,
         isError = isError,
         supportingText = supportingText?.let { { Text(it) } },
         prefix = prefix?.let { { Text(it, color = TextSecondary) } },

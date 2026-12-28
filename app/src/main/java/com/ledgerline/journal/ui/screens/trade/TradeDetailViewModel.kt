@@ -28,7 +28,7 @@ data class TradeDetailUiState(
     val notFound: Boolean = false,
     val profile: UserProfile = UserProfile(),
     val currency: String = "USD",
-    val hideAmounts: Boolean = false,
+    val hideAmounts: Boolean = true,
 ) {
     companion object {
         val Empty = TradeDetailUiState()
@@ -89,7 +89,7 @@ class TradeDetailViewModel(
             notFound = list != null && trade == null,
             profile = prof,
             currency = prof.currency,
-            hideAmounts = prof.hideAmounts,
+            hideAmounts = p?.hideAmounts ?: true,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TradeDetailUiState.Empty)
 

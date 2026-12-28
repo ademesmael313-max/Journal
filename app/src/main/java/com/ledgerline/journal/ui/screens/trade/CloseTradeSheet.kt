@@ -21,6 +21,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.ledgerline.journal.data.model.Trade
 import com.ledgerline.journal.domain.CloseTradeInput
@@ -63,12 +65,15 @@ fun CloseTradeSheet(
         ) {
             Text("Close trade", style = MaterialTheme.typography.headlineSmall)
             Text("Enter the exit and total fees for this trade.", color = TextSecondary)
+            if (hideAmounts) Text("Amounts are hidden; entered values are masked.", color = TextSecondary)
             LedgerTextField(exitPrice, { exitPrice = it }, "Exit price", keyboardType = KeyboardType.Decimal,
+                visualTransformation = if (hideAmounts) PasswordVisualTransformation() else VisualTransformation.None,
                 isError = attempted && validation.errors.containsKey("exitPrice"),
                 supportingText = if (attempted) validation.errors["exitPrice"] else "Use a dot or comma for decimals; no thousands separators.")
             DateTimeField("Exit time", exitTime, { it?.let { value -> exitTime = value } }, isError = attempted && validation.errors.containsKey("exitTime"))
             if (attempted) validation.errors["exitTime"]?.let { Text(it, color = Loss, style = MaterialTheme.typography.bodySmall) }
             LedgerTextField(fees, { fees = it }, "Total fees", keyboardType = KeyboardType.Decimal,
+                visualTransformation = if (hideAmounts) PasswordVisualTransformation() else VisualTransformation.None,
                 isError = attempted && validation.errors.containsKey("fees"), supportingText = if (attempted) validation.errors["fees"] else null)
             Text("P&L: ${if (hideAmounts) "••••" else preview?.let { Format.moneySigned(it.pnl, currency) } ?: "—"}", style = MaterialTheme.typography.titleMedium)
             Text("R: ${if (hideAmounts) "••••" else preview?.let { Format.r(it.r) } ?: "—"}", color = TextSecondary)
