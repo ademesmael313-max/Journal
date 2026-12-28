@@ -20,7 +20,7 @@ fun PlaybookScreen(viewModel: PlaybookViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     state.message?.let { message -> LaunchedEffect(message) { Toast.makeText(context, message, Toast.LENGTH_LONG).show(); viewModel.dismissMessage() } }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Trading playbook", style = MaterialTheme.typography.titleLarge)
         Text("Create a model and list its rules, one per line. Apply it from the trade editor.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
         LedgerTextField(state.modelName, viewModel::name, "Model name")

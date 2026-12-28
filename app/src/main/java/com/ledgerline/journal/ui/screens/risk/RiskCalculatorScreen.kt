@@ -26,9 +26,9 @@ fun RiskCalculatorScreen(onBack: () -> Unit, warningPercent: Double?) {
     val values = listOf(balance, percent, stop, value, step).map { it.toBigDecimalOrNull() }
     val ready = values.all { it != null } && (target.isBlank() || target.toBigDecimalOrNull() != null)
     val result = if (ready) runCatching { calculateRisk(values[0]!!, values[1]!!, values[2]!!, values[3]!!, values[4]!!, target.takeIf { it.isNotBlank() }?.toBigDecimalOrNull()) } else null
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TextButton(onClick = onBack) { Text("← Today") }
-        Eyebrow("POSITION SIZING", color = Signal)
+        Eyebrow("POSITION SIZING", color = SignalSoft)
         Text("Risk calculator", style = MaterialTheme.typography.headlineMedium)
         Text("Estimate a position from your account risk and MT5 symbol specifications.", color = TextSecondary)
         NumberField(balance, { balance = it }, "Account balance")
@@ -47,7 +47,7 @@ fun RiskCalculatorScreen(onBack: () -> Unit, warningPercent: Double?) {
         NumberField(target, { target = it }, "Target distance (ticks, optional)")
         if (result != null && result.isSuccess) {
             val r = result.getOrThrow()
-            LedgerCard {
+            LedgerCard(dominant = true) {
                 Eyebrow("ESTIMATED POSITION")
                 Spacer(Modifier.height(8.dp))
                 Text("${r.lots.stripTrailingZeros().toPlainString()} lots", style = MaterialTheme.typography.headlineMedium, color = SignalSoft)

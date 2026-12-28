@@ -17,7 +17,7 @@ val OutlineSoft = Color(0xFF1A212C)
 
 val TextPrimary = Color(0xFFEDF1F7)
 val TextSecondary = Color(0xFF93A0B4)
-val TextMuted = Color(0xFF66718A)
+val TextMuted = Color(0xFF8491A5)
 
 val Signal = Color(0xFF7C5CFF)
 val SignalSoft = Color(0xFFA48FFF)

@@ -30,9 +30,9 @@ fun SessionTrackerScreen(onBack: () -> Unit) {
     val zone = ZoneId.systemDefault()
     val timeFormat = remember { DateTimeFormatter.ofPattern("EEE, d MMM · HH:mm:ss", Locale.getDefault()) }
     val windowFormat = remember { DateTimeFormatter.ofPattern("EEE HH:mm", Locale.getDefault()) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TextButton(onClick = onBack) { Text("← Today") }
-        Eyebrow("MARKET HOURS", color = Signal)
+        Eyebrow("MARKET HOURS", color = SignalSoft)
         Text("Session tracker", style = MaterialTheme.typography.headlineMedium)
         Text(now.atZone(zone).format(timeFormat), style = MaterialTheme.typography.titleLarge)
         Text("Device time zone: ${zone.id}", color = TextSecondary)
@@ -48,7 +48,7 @@ fun SessionTrackerScreen(onBack: () -> Unit) {
                 }
                 Spacer(Modifier.height(8.dp))
                 Text("${status.window.start.atZone(zone).format(windowFormat)} – ${status.window.end.atZone(zone).format(windowFormat)}", color = TextSecondary)
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 Text("${if (status.active) "Closes" else "Opens"} in ${formatCountdown(seconds)}", style = MaterialTheme.typography.titleMedium, color = if (status.active) SignalSoft else TextPrimary)
             }
         }

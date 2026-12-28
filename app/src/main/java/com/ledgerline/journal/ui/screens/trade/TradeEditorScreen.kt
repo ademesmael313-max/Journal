@@ -66,14 +66,14 @@ fun TradeEditorScreen(viewModel: TradeEditorViewModel, onBack: () -> Unit, onSav
                 .onFailure { Toast.makeText(context, "Could not attach this image. Please choose another.", Toast.LENGTH_LONG).show() }
         }
     }
-    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding().verticalScroll(scroll).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding().verticalScroll(scroll).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         LedgerTopBar(if (state.isNew) "New trade" else "Edit trade", onBack = ::goBack)
         if (state.loading) { CircularProgressIndicator(); return@Column }
         Text("Step ${state.step.ordinal + 1} of ${EditorStep.entries.size}", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
         SegmentedControl(EditorStep.entries, state.step, { it.label }, { if (!state.saving) viewModel.setStep(it) }, height = 56.dp)
         when (state.step) {
             EditorStep.POSITION -> {
-                Eyebrow("01 / THE POSITION", color = Signal)
+                Eyebrow("01 / THE POSITION", color = SignalSoft)
                 if (state.existing?.brokerNetPnl != null) {
                     Text("Broker-imported execution details are read-only.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                     InfoRow("Symbol", f.symbol); InfoRow("Side", f.side.label)
@@ -112,7 +112,7 @@ fun TradeEditorScreen(viewModel: TradeEditorViewModel, onBack: () -> Unit, onSav
                 } else Text("Net P&L  — (trade is open)", color = TextSecondary)
             }
             EditorStep.PROCESS -> {
-                Eyebrow("02 / THE PROCESS", color = Signal)
+                Eyebrow("02 / THE PROCESS", color = SignalSoft)
                 LedgerTextField(f.timeframe, { v -> viewModel.update { it.copy(timeframe = v) } }, "Timeframe", placeholder = "e.g. 1H")
                 LedgerTextField(f.strategy, { v -> viewModel.update { it.copy(strategy = v) } }, "Strategy")
                 if (state.profile.strategies.isNotEmpty()) OptionPicker("Choose strategy", state.profile.strategies, f.strategy.takeIf { it in state.profile.strategies }, { it }, { v -> v?.let { selected -> viewModel.update { it.copy(strategy = selected) } } }, allowClear = false)
@@ -144,7 +144,7 @@ fun TradeEditorScreen(viewModel: TradeEditorViewModel, onBack: () -> Unit, onSav
                 Mistake.entries.chunked(2).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { row.forEach { mistake -> LedgerFilterChip(mistake in f.mistakes, mistake.short, { viewModel.toggleMistake(mistake) }) } } }
             }
             EditorStep.REVIEW -> {
-                Eyebrow("03 / THE REVIEW", color = Signal)
+                Eyebrow("03 / THE REVIEW", color = SignalSoft)
                 LedgerTextField(f.wentWell, { v -> viewModel.update { it.copy(wentWell = v.take(4000)) } }, "What went well?", singleLine = false, minLines = 2)
                 LedgerTextField(f.wentWrong, { v -> viewModel.update { it.copy(wentWrong = v.take(4000)) } }, "What went wrong?", singleLine = false, minLines = 2)
                 Text("Tags", style = MaterialTheme.typography.titleSmall)

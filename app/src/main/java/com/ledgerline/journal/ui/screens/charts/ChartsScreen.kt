@@ -74,9 +74,9 @@ fun ChartsScreen(onBack: () -> Unit) {
             delay(60_000)
         }
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         TextButton(onClick = onBack) { Text("← Today") }
-        Eyebrow("MARKET VIEW", color = Signal)
+        Eyebrow("MARKET VIEW", color = SignalSoft)
         Text("Charts", style = MaterialTheme.typography.headlineMedium)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ChartInstrument.entries.forEach { item -> LedgerFilterChip(item == instrument, item.label, { selected = item.name }) }

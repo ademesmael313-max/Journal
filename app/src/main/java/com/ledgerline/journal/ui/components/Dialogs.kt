@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ledgerline.journal.ui.theme.Loss
 import com.ledgerline.journal.ui.theme.OutlineStrong
-import com.ledgerline.journal.ui.theme.Signal
+import com.ledgerline.journal.ui.theme.SignalSoft
 import com.ledgerline.journal.ui.theme.TextMuted
 import com.ledgerline.journal.ui.theme.TextSecondary
 import com.ledgerline.journal.ui.theme.White
@@ -99,7 +99,7 @@ fun DateTimeField(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .clickable { onChange(null) }
-                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                 )
             }
         } else {
@@ -120,7 +120,7 @@ fun DateTimeField(
                     } else {
                         showDate = false
                     }
-                }) { Text("Next", color = Signal) }
+                }) { Text("Next", color = SignalSoft) }
             },
             dismissButton = {
                 TextButton(onClick = { showDate = false }) { Text("Cancel", color = TextSecondary) }
@@ -145,7 +145,7 @@ fun DateTimeField(
                     val date = pickedDate ?: TimeUtils.localDate(System.currentTimeMillis())
                     onChange(TimeUtils.millisOf(date, LocalTime.of(timeState.hour, timeState.minute)))
                     showTime = false
-                }) { Text("Set time", color = Signal) }
+                }) { Text("Set time", color = SignalSoft) }
             },
             dismissButton = {
                 TextButton(onClick = { showTime = false }) { Text("Cancel", color = TextSecondary) }
@@ -172,12 +172,12 @@ fun FieldButton(
             .clip(RoundedCornerShape(14.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
             Icon(icon, contentDescription = null, tint = if (isError) Loss else TextSecondary, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(8.dp))
         }
         Column(Modifier.weight(1f)) {
             Text(
@@ -217,7 +217,7 @@ fun ConfirmDialog(
         text = { Text(text, style = MaterialTheme.typography.bodyMedium, color = TextSecondary) },
         confirmButton = {
             TextButton(onClick = onConfirm) {
-                Text(confirmLabel, color = if (destructive) Loss else Signal)
+                Text(confirmLabel, color = if (destructive) Loss else SignalSoft)
             }
         },
         dismissButton = {
@@ -257,7 +257,7 @@ fun LedgerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 16.dp)
                 .padding(top = 12.dp, bottom = 8.dp)
                 .navigationBarsPadding(),
         ) {
@@ -282,7 +282,7 @@ fun LedgerSheet(
                 Spacer(Modifier.height(4.dp))
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             content()
             Spacer(Modifier.height(12.dp))
         }
@@ -297,9 +297,9 @@ fun SheetActionRow(action: SheetAction) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = action.onClick)
-            .padding(horizontal = 12.dp, vertical = 14.dp),
+            .padding(horizontal = 12.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Icon(action.icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
         Text(action.label, style = MaterialTheme.typography.bodyLarge, color = tint)
