@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -33,8 +34,10 @@ fun JournalCalendar(
     wentWell: Map<String, String>, improve: Map<String, String>, profileReady: Boolean, reviewSaving: Boolean,
     onSaveReview: (LocalDate, String, String) -> Unit,
 ) {
-    var month by remember { mutableStateOf(YearMonth.now()) }
-    var selected by remember { mutableStateOf<LocalDate?>(null) }
+    var monthKey by rememberSaveable { mutableStateOf(YearMonth.now().toString()) }
+    var selectedKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val month = YearMonth.parse(monthKey)
+    val selected = selectedKey?.let { LocalDate.parse(it) }
     val days = remember(trades) { closedTradesByDay(trades, ZoneId.systemDefault()) }
     val start = month.atDay(1)
     val firstOffset = start.dayOfWeek.value - 1
@@ -43,9 +46,9 @@ fun JournalCalendar(
     val monthPnl = monthTrades.sumOf { it.pnl }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = { month = month.minusMonths(1); selected = null }) { Text("‹") }
+            TextButton(onClick = { monthKey = month.minusMonths(1).toString(); selectedKey = null }) { Text("‹") }
             Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())), style = MaterialTheme.typography.titleMedium)
-            TextButton(onClick = { month = month.plusMonths(1); selected = null }) { Text("›") }
+            TextButton(onClick = { monthKey = month.plusMonths(1).toString(); selectedKey = null }) { Text("›") }
         }
         Text("${if (hideAmounts) "••••" else Format.moneySigned(monthPnl, currency)} · ${monthTrades.size} closed trades", color = TextSecondary)
         Text("P&L by exit date · tap a day to review", color = TextMuted, style = MaterialTheme.typography.bodySmall)
@@ -64,7 +67,7 @@ fun JournalCalendar(
                     val dayTrades = date?.let { days[it] }.orEmpty()
                     val pnl = dayTrades.sumOf { it.pnl }
                     val color = when { date == selected -> Signal.copy(alpha = .35f); dayTrades.isEmpty() -> SurfaceLow; pnl > 0 -> Profit.copy(alpha = .18f); pnl < 0 -> Loss.copy(alpha = .18f); else -> SurfaceHigh }
-                    Column(Modifier.weight(1f).height(65.dp).background(color, RoundedCornerShape(7.dp)).then(if (date != null) Modifier.clickable { selected = date } else Modifier).padding(4.dp)) {
+                    Column(Modifier.weight(1f).height(65.dp).background(color, RoundedCornerShape(7.dp)).then(if (date != null) Modifier.clickable { selectedKey = date.toString() } else Modifier).padding(4.dp)) {
                         if (date != null) {
                             Text("$number", style = MaterialTheme.typography.labelSmall)
                             if (dayTrades.isNotEmpty()) {
@@ -92,8 +95,8 @@ fun JournalCalendar(
                 Text(if (rulesTotal == 0) "Checklist: no rules recorded" else "Checklist: $rulesChecked / $rulesTotal rules checked across ${checklistTrades.size} trades", color = TextSecondary)
             }
             if (profileReady) {
-                var positive by remember(date) { mutableStateOf(wentWell[date.toString()].orEmpty()) }
-                var lesson by remember(date) { mutableStateOf(improve[date.toString()].orEmpty()) }
+                var positive by rememberSaveable(date.toString()) { mutableStateOf(wentWell[date.toString()].orEmpty()) }
+                var lesson by rememberSaveable(date.toString()) { mutableStateOf(improve[date.toString()].orEmpty()) }
                 LedgerTextField(positive, { positive = it.take(1000) }, "What went well?", singleLine = false, minLines = 2)
                 LedgerTextField(lesson, { lesson = it.take(1000) }, "What will you improve?", singleLine = false, minLines = 2)
                 PrimaryButton("Save daily review", { onSaveReview(date, positive, lesson) }, enabled = !reviewSaving, loading = reviewSaving)

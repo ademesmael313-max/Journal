@@ -1,6 +1,10 @@
 package com.ledgerline.journal.ui.screens.trades
 
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.SavedStateHandle
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.launch
 import com.ledgerline.journal.data.model.Outcome
 import com.ledgerline.journal.data.model.Trade
@@ -13,13 +17,11 @@ import com.ledgerline.journal.domain.isClosed
 import com.ledgerline.journal.domain.pnl
 import com.ledgerline.journal.domain.result
 import com.ledgerline.journal.ui.screens.JournalViewModel
-import com.ledgerline.journal.util.TimeUtils
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 
 enum class ResultFilter(val label: String) {
     ALL("All"),
@@ -44,6 +46,7 @@ data class TradeFilters(
     val sessions: Set<TradeSession> = emptySet(),
     val sort: SortOrder = SortOrder.NEWEST,
 ) {
+    val activeCount: Int get() = (if (result != ResultFilter.ALL) 1 else 0) + symbols.size + strategies.size + sessions.size
     val isActive: Boolean
         get() = query.isNotBlank() ||
             result != ResultFilter.ALL ||
@@ -52,12 +55,49 @@ data class TradeFilters(
             sessions.isNotEmpty()
 }
 
-data class TradeGroup(val header: String, val dayMillis: Long, val trades: List<Trade>)
+data class TradeGroup(val date: LocalDate, val trades: List<Trade>)
+
+internal fun matchesQuery(t: Trade, query: String): Boolean {
+    if (query.isBlank()) return true
+    val q = query.trim()
+    return t.displaySymbol.contains(q, ignoreCase = true) || t.strategy.contains(q, ignoreCase = true) ||
+        t.setup.contains(q, ignoreCase = true) || t.notes.contains(q, ignoreCase = true) ||
+        t.tags.any { it.contains(q, ignoreCase = true) } || t.timeframe.equals(q, ignoreCase = true)
+}
+
+internal fun matchesResult(t: Trade, result: ResultFilter): Boolean = when (result) {
+    ResultFilter.ALL -> true
+    ResultFilter.WINS -> t.isClosed && t.result == Outcome.WIN
+    ResultFilter.LOSSES -> t.isClosed && t.result == Outcome.LOSS
+    ResultFilter.OPEN -> t.isOpen
+    ResultFilter.OFF_PLAN -> !t.followedPlan
+}
+
+internal fun filterAndSortTrades(trades: List<Trade>, f: TradeFilters): List<Trade> {
+    val filtered = trades.filter { t ->
+        matchesQuery(t, f.query) && matchesResult(t, f.result) &&
+            (f.symbols.isEmpty() || t.displaySymbol in f.symbols) &&
+            (f.strategies.isEmpty() || t.strategy in f.strategies) &&
+            (f.sessions.isEmpty() || t.session in f.sessions)
+    }
+    return when (f.sort) {
+        SortOrder.NEWEST -> filtered.sortedByDescending { it.entryTime }
+        SortOrder.OLDEST -> filtered.sortedBy { it.entryTime }
+        SortOrder.BEST -> filtered.sortedByDescending { it.pnl }
+        SortOrder.WORST -> filtered.sortedBy { it.pnl }
+    }
+}
+
+/** Call on date-sorted trades; actual dates, not localized header text, identify groups. */
+internal fun groupTradesByDate(trades: List<Trade>, zone: ZoneId = ZoneId.systemDefault()): List<TradeGroup> =
+    trades.groupBy { Instant.ofEpochMilli(it.entryTime).atZone(zone).toLocalDate() }
+        .map { (date, rows) -> TradeGroup(date, rows) }
 
 data class TradesUiState(
     val loading: Boolean = true,
     val filters: TradeFilters = TradeFilters(),
     val groups: List<TradeGroup> = emptyList(),
+    val sortedTrades: List<Trade> = emptyList(),
     val shown: Int = 0,
     val total: Int = 0,
     val netPnl: Double = 0.0,
@@ -79,9 +119,28 @@ data class TradesUiState(
 class TradesViewModel(
     tradeRepository: TradeRepository,
     profileRepository: ProfileRepository,
+    private val savedState: SavedStateHandle = SavedStateHandle(),
 ) : JournalViewModel(tradeRepository, profileRepository) {
 
-    private val filters = MutableStateFlow(TradeFilters())
+    private val filters = MutableStateFlow(TradeFilters(
+        query = savedState["query"] ?: "",
+        result = enumValues<ResultFilter>().firstOrNull { it.name == savedState.get<String>("result") } ?: ResultFilter.ALL,
+        symbols = savedState.get<ArrayList<String>>("symbols")?.toSet().orEmpty(),
+        strategies = savedState.get<ArrayList<String>>("strategies")?.toSet().orEmpty(),
+        sessions = savedState.get<ArrayList<String>>("sessions")?.mapNotNull { name -> TradeSession.entries.firstOrNull { it.name == name } }?.toSet().orEmpty(),
+        sort = enumValues<SortOrder>().firstOrNull { it.name == savedState.get<String>("sort") } ?: SortOrder.NEWEST,
+    ))
+
+    private fun changeFilters(transform: (TradeFilters) -> TradeFilters) {
+        val next = transform(filters.value)
+        savedState["query"] = next.query
+        savedState["result"] = next.result.name
+        savedState["symbols"] = ArrayList(next.symbols)
+        savedState["strategies"] = ArrayList(next.strategies)
+        savedState["sessions"] = ArrayList(next.sessions.map { it.name })
+        savedState["sort"] = next.sort.name
+        filters.value = next
+    }
 
     val uiState: StateFlow<TradesUiState> = combine(
         combine(trades, profile) { list, p -> list to p },
@@ -90,29 +149,14 @@ class TradesViewModel(
         val all = list.orEmpty()
         val prof: UserProfile = p ?: UserProfile()
 
-        val filtered = all.asSequence()
-            .filter { matchesQuery(it, f.query) }
-            .filter { matchesResult(it, f.result) }
-            .filter { f.symbols.isEmpty() || it.displaySymbol in f.symbols }
-            .filter { f.strategies.isEmpty() || it.strategy in f.strategies }
-            .filter { f.sessions.isEmpty() || it.session in f.sessions }
-            .toList()
-
-        val sorted = when (f.sort) {
-            SortOrder.NEWEST -> filtered.sortedByDescending { it.entryTime }
-            SortOrder.OLDEST -> filtered.sortedBy { it.entryTime }
-            SortOrder.BEST -> filtered.sortedByDescending { it.pnl }
-            SortOrder.WORST -> filtered.sortedBy { it.pnl }
-        }
-
-        val groups = sorted
-            .groupBy { TimeUtils.dayHeader(it.entryTime) }
-            .map { (header, list) -> TradeGroup(header, list.first().entryTime, list) }
+        val sorted = filterAndSortTrades(all, f)
+        val groups = if (f.sort == SortOrder.NEWEST || f.sort == SortOrder.OLDEST) groupTradesByDate(sorted) else emptyList()
 
         TradesUiState(
             loading = list == null,
             filters = f,
             groups = groups,
+            sortedTrades = sorted,
             shown = sorted.size,
             total = all.size,
             netPnl = sorted.sumOf { it.pnl },
@@ -121,31 +165,12 @@ class TradesViewModel(
             symbols = all.map { it.displaySymbol }.distinct().sorted(),
             strategies = all.map { it.strategy }.filter { it.isNotBlank() }.distinct().sorted(),
             currency = prof.currency,
-            hideAmounts = prof.hideAmounts,
+            hideAmounts = p?.hideAmounts ?: true,
             dailyWentWell = prof.dailyWentWell,
             dailyImprove = prof.dailyImprove,
             profileReady = p != null,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TradesUiState.Empty)
-
-    private fun matchesQuery(t: Trade, query: String): Boolean {
-        if (query.isBlank()) return true
-        val q = query.trim()
-        return t.displaySymbol.contains(q, ignoreCase = true) ||
-            t.strategy.contains(q, ignoreCase = true) ||
-            t.setup.contains(q, ignoreCase = true) ||
-            t.notes.contains(q, ignoreCase = true) ||
-            t.tags.any { it.contains(q, ignoreCase = true) } ||
-            t.timeframe.equals(q, ignoreCase = true)
-    }
-
-    private fun matchesResult(t: Trade, result: ResultFilter): Boolean = when (result) {
-        ResultFilter.ALL -> true
-        ResultFilter.WINS -> t.isClosed && t.result == Outcome.WIN
-        ResultFilter.LOSSES -> t.isClosed && t.result == Outcome.LOSS
-        ResultFilter.OPEN -> t.isOpen
-        ResultFilter.OFF_PLAN -> !t.followedPlan
-    }
 
     private val _reviewSaving = MutableStateFlow(false)
     val reviewSaving: StateFlow<Boolean> = _reviewSaving
@@ -168,26 +193,11 @@ class TradesViewModel(
 
     /* ------------------------------ filter actions ------------------------------ */
 
-    fun setQuery(query: String) = filters.update { it.copy(query = query) }
-
-    fun setResult(result: ResultFilter) = filters.update { it.copy(result = result) }
-
-    fun setSort(sort: SortOrder) = filters.update { it.copy(sort = sort) }
-
-    fun toggleSymbol(symbol: String) = filters.update {
-        val next = if (symbol in it.symbols) it.symbols - symbol else it.symbols + symbol
-        it.copy(symbols = next)
-    }
-
-    fun toggleStrategy(strategy: String) = filters.update {
-        val next = if (strategy in it.strategies) it.strategies - strategy else it.strategies + strategy
-        it.copy(strategies = next)
-    }
-
-    fun toggleSession(session: TradeSession) = filters.update {
-        val next = if (session in it.sessions) it.sessions - session else it.sessions + session
-        it.copy(sessions = next)
-    }
-
-    fun clearFilters() = filters.update { TradeFilters(sort = it.sort) }
+    fun setQuery(query: String) = changeFilters { it.copy(query = query) }
+    fun applyFilters(draft: TradeFilters) = changeFilters { draft.copy(query = it.query) }
+    fun removeResult() = changeFilters { it.copy(result = ResultFilter.ALL) }
+    fun removeSymbol(symbol: String) = changeFilters { it.copy(symbols = it.symbols - symbol) }
+    fun removeStrategy(strategy: String) = changeFilters { it.copy(strategies = it.strategies - strategy) }
+    fun removeSession(session: TradeSession) = changeFilters { it.copy(sessions = it.sessions - session) }
+    fun clearFilters() = changeFilters { TradeFilters(sort = it.sort) }
 }
