@@ -26,7 +26,7 @@ class JournalViewModelFactory(
     override fun <T : ViewModel> create(modelClass: Class<T>): T = createModel(modelClass, SavedStateHandle())
 
     override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T =
-        createModel(modelClass, if (modelClass.isAssignableFrom(TradeEditorViewModel::class.java)) extras.createSavedStateHandle() else SavedStateHandle())
+        createModel(modelClass, if (modelClass.isAssignableFrom(TradeEditorViewModel::class.java) || modelClass.isAssignableFrom(TradesViewModel::class.java)) extras.createSavedStateHandle() else SavedStateHandle())
 
     @Suppress("UNCHECKED_CAST")
     private fun <T : ViewModel> createModel(modelClass: Class<T>, savedState: SavedStateHandle): T {
@@ -36,7 +36,7 @@ class JournalViewModelFactory(
         val viewModel: ViewModel = when {
             modelClass.isAssignableFrom(PlaybookViewModel::class.java) -> PlaybookViewModel(profiles)
             modelClass.isAssignableFrom(HomeViewModel::class.java) -> HomeViewModel(trades, profiles)
-            modelClass.isAssignableFrom(TradesViewModel::class.java) -> TradesViewModel(trades, profiles)
+            modelClass.isAssignableFrom(TradesViewModel::class.java) -> TradesViewModel(trades, profiles, savedState)
             modelClass.isAssignableFrom(AnalyticsViewModel::class.java) -> AnalyticsViewModel(trades, profiles)
             modelClass.isAssignableFrom(TradeEditorViewModel::class.java) ->
                 TradeEditorViewModel(trades, profiles, tradeId, savedState)
